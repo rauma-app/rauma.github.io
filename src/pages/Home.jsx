@@ -24,6 +24,14 @@ const CATEGORY_SHORTCUTS = [
   { icon: iconKalkulatorKPR, label: 'Kalkulator KPR', to: '/kalkulator-kpr' },
 ];
 
+
+const AI_EXAMPLES = [
+  'Rumah 3 kamar di Cimahi di bawah 700jt bisa KPR',
+  'Rumah hook di Antapani budget 2,5 M dekat sekolah',
+  'Rumah siap huni akses 2 mobil di Bandung Barat',
+  'Rumah buat kos dekat kampus cicilan di bawah 4jt',
+];
+
 const PRIBADI_PAGE_SIZE = 8;
 const PERUMAHAN_ROW_LIMIT = 8;
 
@@ -299,17 +307,29 @@ export default function Home() {
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari lokasi dan harga yang sesuai untuk mu..."
+                placeholder="Tanya AI: rumah 3 kamar di Cimahi di bawah 700jt..."
                 className="w-full bg-transparent text-sm text-ink placeholder:text-ink/40 focus:outline-none sm:text-base"
               />
               <button
                 type="submit"
                 className="flex-shrink-0 rounded-full bg-forest px-5 py-2 text-sm font-semibold text-white transition-colors hover:bg-forest-dark"
               >
-                Cari
+                Tanya AI
               </button>
             </div>
           </form>
+          <div className="mx-auto mt-3 flex max-w-2xl flex-wrap justify-center gap-2">
+            {AI_EXAMPLES.map((contoh) => (
+              <button
+                key={contoh}
+                type="button"
+                onClick={() => navigate(`/cari/${slugifySearch(contoh)}`)}
+                className="rounded-full border border-line bg-white/80 px-3 py-1.5 text-xs text-ink/70 transition-colors hover:border-forest hover:text-forest"
+              >
+                {contoh}
+              </button>
+            ))}
+          </div>
         </div>
       </section>
 

@@ -30,6 +30,30 @@ function bucketRange(value) {
 
 const UNIT = 'jt|juta|jutaan|m|miliar|milyar|milyaran|miliaran';
 
+
+// Kamus alias kawasan Bandung Raya -> nama baku di database.
+// Salinan ringkas dari kamus di Worker (cloudflare-worker/src/index.js,
+// AI_LOCATION_ALIASES) supaya parser frontend dan Tanya AI sepakat.
+export const LOCATION_ALIASES = {
+  kbp: 'padalarang',
+  'kota baru parahyangan': 'padalarang',
+  bubat: 'buahbatu',
+  'buah batu': 'buahbatu',
+  kbb: 'bandung barat',
+  'bandung kota': 'kota bandung',
+  'kab bandung': 'kabupaten bandung',
+  dago: 'coblong',
+  summarecon: 'gedebage',
+};
+
+export function resolveLocationAlias(text) {
+  let out = ` ${(text || '').toLowerCase()} `;
+  for (const [alias, baku] of Object.entries(LOCATION_ALIASES)) {
+    out = out.replace(new RegExp(`\\b${alias.replace(/ /g, '\\s+')}\\b`, 'g'), ` ${baku} `);
+  }
+  return out.replace(/\s+/g, ' ').trim();
+}
+
 export function parseSearchQuery(rawText) {
   const text = (rawText || '').trim();
   if (!text) {
@@ -113,7 +137,7 @@ const rangeRe = new RegExp(`(\\d+(?:[.,]\\d+)?)\\s*(?:-|–|sampai|s\\.?d\\.?|hi
     'dong', 'gan', 'kak', 'plis', 'please',
   ];
   const stopRe = new RegExp(`\\b(${stopwords.join('|')})\\b`, 'g');
-  const location = working.replace(stopRe, ' ').replace(/\s+/g, ' ').trim();
+  const location = resolveLocationAlias(working.replace(stopRe, ' '));
 
   const locationLabel = location
     ? location.replace(/\b\w/g, (c) => c.toUpperCase())

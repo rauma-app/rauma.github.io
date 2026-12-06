@@ -86,6 +86,32 @@ export const d1Api = {
     }
   },
 
+  // Tanya AI: kirim pertanyaan bahasa bebas (atau intent hasil edit chip)
+  // ke Worker. Mengembalikan { intent, chips, total, results, relaksasi,
+  // saranLanjutan, sumber } atau melempar error supaya halaman Cari bisa
+  // jatuh ke pencarian biasa bila API AI tidak tersedia.
+  async aiSearch({ query, intent, intentSebelumnya } = {}) {
+    const res = await fetch(`${API_BASE_URL}/ai-search`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        query: query || '',
+        intent: intent || null,
+        intentSebelumnya: intentSebelumnya || null,
+        anon_id: getAnonId(),
+      }),
+    });
+    if (!res.ok) throw new Error(`Tanya AI gagal (HTTP ${res.status})`);
+    const data = await res.json();
+    return {
+      ...data,
+      results: (data.results || []).map((r) => ({
+        ...r,
+        listing: normalizeListing(r.listing),
+      })),
+    };
+  },
+
   // Total iklan approved per jenis (& kota/kabupaten) untuk jumlah halaman. null kalau gagal.
   async getListingsCount({ type, kabupaten, minPrice, maxPrice, excludeTypes } = {}) {
     try {

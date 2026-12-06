@@ -19,6 +19,11 @@ FIREBASE_PROJECT_ID = "rauma-e0aff"
 ADMIN_UIDS = "Wo0FNtm65fRmzrt35IQ3cgxm3fp1"
 
 # --- TAMBAHKAN INI DI BARIS PALING BAWAH ---
+# Tanya AI: model Gemini untuk ekstraksi intent (bukan rahasia).
+# API key-nya WAJIB dipasang sebagai secret, jangan ditulis di file ini:
+#   npx wrangler secret put GEMINI_API_KEY
+GEMINI_MODEL = "gemini-3.8-flash"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "rauma-db"

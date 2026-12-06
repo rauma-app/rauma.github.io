@@ -5,7 +5,7 @@ import ImageSlider from './ImageSlider';
 import { formatRupiahShort, formatMonthlyShort } from '../lib/kpr';
 import { slugifyTitle } from '../lib/slugify';
 
-export default function ListingCard({ listing }) {
+export default function ListingCard({ listing, alasan, jenisLabel }) {
   // Fallback: listing lama (sebelum migrasi kolom kabupaten/kecamatan) cuma
   // punya field `location`, jadi tetap tampilkan itu kalau kabupaten kosong.
   const kabupatenText = listing.kabupaten || listing.location || '';
@@ -16,12 +16,19 @@ export default function ListingCard({ listing }) {
       to={titleSlug ? `/id/${listing.id}/${titleSlug}` : `/id/${listing.id}`}
       className="group block overflow-hidden rounded-2xl border border-line bg-paper transition-shadow hover:shadow-lg"
     >
-      <ImageSlider
-        images={listing.images}
-        alt={listing.title || listing.kecamatan}
-        ratio="1 / 1"
-        rounded="rounded-none"
-      />
+      <div className="relative">
+        <ImageSlider
+          images={listing.images}
+          alt={listing.title || listing.kecamatan}
+          ratio="1 / 1"
+          rounded="rounded-none"
+        />
+        {jenisLabel ? (
+          <span className="absolute left-2 top-2 rounded-full bg-navy/80 px-2 py-0.5 text-[10px] font-semibold text-white">
+            {jenisLabel}
+          </span>
+        ) : null}
+      </div>
       <div className="p-3 sm:p-4">
         <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5">
           <span className="text-base font-semibold text-navy sm:text-xl">
@@ -66,6 +73,11 @@ export default function ListingCard({ listing }) {
             ) : null}
           </div>
         )}
+        {alasan && alasan.length > 0 ? (
+          <p className="mt-1.5 line-clamp-2 text-[11px] leading-snug text-forest sm:text-xs">
+            {alasan.join(' · ')}
+          </p>
+        ) : null}
       </div>
     </Link>
   );
