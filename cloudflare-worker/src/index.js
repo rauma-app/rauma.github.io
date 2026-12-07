@@ -624,7 +624,7 @@ async function extractAiIntentGemini(env, query, intentSebelumnya) {
     },
   };
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 4000);
+  const timer = setTimeout(() => controller.abort(), 9000);
   try {
     const res = await fetch(
       `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,
@@ -636,18 +636,23 @@ async function extractAiIntentGemini(env, query, intentSebelumnya) {
           contents: [{ role: "user", parts: [{ text: prompt }] }],
           generationConfig: {
             temperature: 0,
-            maxOutputTokens: 512,
+            maxOutputTokens: 1024,
+            thinkingConfig: { thinkingBudget: 0 },
             responseMimeType: "application/json",
             responseSchema: schema,
           },
         }),
       }
     );
-    if (!res.ok) return null;
+    if (!res.ok) {
+      console.log("ai-search gemini gagal", res.status, (await res.text()).slice(0, 300));
+      return null;
+    }
     const data = await res.json();
     const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || "").join("") || "";
     return validateAiIntent(JSON.parse(text));
-  } catch {
+  } catch (e) {
+    console.log("ai-search gemini error", e && e.name, e && e.message);
     return null;
   } finally {
     clearTimeout(timer);
