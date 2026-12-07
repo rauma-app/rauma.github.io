@@ -655,6 +655,7 @@ async function extractAiIntentGemini(env, query, intentSebelumnya) {
     return validateAiIntent(JSON.parse(text));
   } catch (e) {
     console.log("ai-search gemini error", e && e.name, e && e.message);
+    globalThis.__geminiDebug = "exception " + (e && e.name) + " " + (e && e.message);
     return null;
   } finally {
     clearTimeout(timer);
