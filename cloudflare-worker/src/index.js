@@ -690,6 +690,7 @@ async function resolveAiIntent(env, query, intentSebelumnya) {
     fallback.overviewDiinginkan.length > 0 ||
     fallback.kamarTidurMin || fallback.cicilanMaxPerBulan || fallback.tujuan ||
     /asri|tenang|nyaman|halaman|buat|untuk|cocok|dekat|deket|akses|lingkungan/.test(aiNormText(query));
+  globalThis.__geminiDebug = "resolve key=" + Boolean(env.GEMINI_API_KEY) + " len=" + String(env.GEMINI_API_KEY || "").length + " kompleks=" + kompleks;
   if (!env.GEMINI_API_KEY || !kompleks) {
     return {
       intent: intentSebelumnya ? mergeAiIntent(intentSebelumnya, fallback) : fallback,
