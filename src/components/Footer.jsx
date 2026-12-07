@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { FaInstagram, FaFacebook, FaTiktok, FaYoutube, FaTimes } from 'react-icons/fa';
+import { FaThreads } from 'react-icons/fa6';
 import rauLogo2 from '../assets/logo/rauma-logo2.svg';
 import { usePwaInstall } from '../lib/usePwaInstall';
 
@@ -8,7 +9,7 @@ const SOCIAL_LINKS = [
   { label: 'Instagram', Icon: FaInstagram, href: 'https://www.instagram.com/alamproper.ty' },
   { label: 'Facebook', Icon: FaFacebook, href: 'https://www.facebook.com/profile.php?id=61596325212041' },
   { label: 'TikTok', Icon: FaTiktok, href: 'https://tiktok.com/@alamproper.ty' },
-  { label: 'Threads', Icon: FaTheards, href: 'https://www.threads.com/@alamproper.ty' }, 
+  { label: 'Threads', Icon: FaThreads, href: 'https://www.threads.com/@alamproper.ty' }, 
 ];
 
 // Dikelompokkan per kategori (bukan 1 daftar panjang) biar lebih gampang
