@@ -585,7 +585,6 @@ function aiSaranLanjutan(it) {
 // Ekstraksi intent via Gemini. Mengembalikan intent tervalidasi atau null
 // (gagal/timeout/tidak ada key) supaya pemanggil jatuh ke parser regex.
 async function extractAiIntentGemini(env, query, intentSebelumnya) {
-  globalThis.__geminiDebug = "called key=" + Boolean(env.GEMINI_API_KEY);
   if (!env.GEMINI_API_KEY) return null;
   const model = env.GEMINI_MODEL || AI_DEFAULT_MODEL;
   const overviewKeys = [...AI_OVERVIEW_KEYS].join(", ");
@@ -648,7 +647,6 @@ async function extractAiIntentGemini(env, query, intentSebelumnya) {
     if (!res.ok) {
       const errText = (await res.text()).slice(0, 300);
       console.log("ai-search gemini gagal", res.status, errText);
-      globalThis.__geminiDebug = res.status + " " + errText;
       return null;
     }
     const data = await res.json();
@@ -656,7 +654,6 @@ async function extractAiIntentGemini(env, query, intentSebelumnya) {
     return validateAiIntent(JSON.parse(text));
   } catch (e) {
     console.log("ai-search gemini error", e && e.name, e && e.message);
-    globalThis.__geminiDebug = "exception " + (e && e.name) + " " + (e && e.message);
     return null;
   } finally {
     clearTimeout(timer);
@@ -690,7 +687,6 @@ async function resolveAiIntent(env, query, intentSebelumnya) {
     fallback.overviewDiinginkan.length > 0 ||
     fallback.kamarTidurMin || fallback.cicilanMaxPerBulan || fallback.tujuan ||
     /asri|tenang|nyaman|halaman|buat|untuk|cocok|dekat|deket|akses|lingkungan/.test(aiNormText(query));
-  globalThis.__geminiDebug = "resolve key=" + Boolean(env.GEMINI_API_KEY) + " len=" + String(env.GEMINI_API_KEY || "").length + " kompleks=" + kompleks;
   if (!env.GEMINI_API_KEY || !kompleks) {
     return {
       intent: intentSebelumnya ? mergeAiIntent(intentSebelumnya, fallback) : fallback,
@@ -1495,7 +1491,6 @@ export default {
           relaksasi: ranked.relaksasi,
           saranLanjutan: aiSaranLanjutan(intent),
           sumber,
-          debugGemini: globalThis.__geminiDebug || null,
         });
       }
 
