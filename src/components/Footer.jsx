@@ -6,9 +6,10 @@ import { usePwaInstall } from '../lib/usePwaInstall';
 
 const SOCIAL_LINKS = [
   { label: 'Instagram', Icon: FaInstagram, href: 'https://www.instagram.com/alamproper.ty' },
-  { label: 'Facebook', Icon: FaFacebook, href: 'https://www.threads.com/@alamproper.ty' },
+  { label: 'Facebook', Icon: FaFacebook, href: 'https://www.facebook.com/profile.php?id=61596325212041' },
   { label: 'TikTok', Icon: FaTiktok, href: 'https://tiktok.com/@alamproper.ty' },
-  { label: 'YouTube', Icon: FaYoutube, href: 'https://youtube.com/@alamproperti?si=ri-H4skpOuZg9djI' },
+  { label: 'Threads', Icon: FaTheards, href: 'https://www.threads.com/@alamproper.ty' },
+  
 ];
 
 // Dikelompokkan per kategori (bukan 1 daftar panjang) biar lebih gampang
