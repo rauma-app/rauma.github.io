@@ -585,6 +585,7 @@ function aiSaranLanjutan(it) {
 // Ekstraksi intent via Gemini. Mengembalikan intent tervalidasi atau null
 // (gagal/timeout/tidak ada key) supaya pemanggil jatuh ke parser regex.
 async function extractAiIntentGemini(env, query, intentSebelumnya) {
+  globalThis.__geminiDebug = "called key=" + Boolean(env.GEMINI_API_KEY);
   if (!env.GEMINI_API_KEY) return null;
   const model = env.GEMINI_MODEL || AI_DEFAULT_MODEL;
   const overviewKeys = [...AI_OVERVIEW_KEYS].join(", ");
