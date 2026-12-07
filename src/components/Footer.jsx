@@ -8,8 +8,7 @@ const SOCIAL_LINKS = [
   { label: 'Instagram', Icon: FaInstagram, href: 'https://www.instagram.com/alamproper.ty' },
   { label: 'Facebook', Icon: FaFacebook, href: 'https://www.facebook.com/profile.php?id=61596325212041' },
   { label: 'TikTok', Icon: FaTiktok, href: 'https://tiktok.com/@alamproper.ty' },
-  { label: 'Threads', Icon: FaTheards, href: 'https://www.threads.com/@alamproper.ty' },
-  
+  { label: 'Threads', Icon: FaTheards, href: 'https://www.threads.com/@alamproper.ty' }, 
 ];
 
 // Dikelompokkan per kategori (bukan 1 daftar panjang) biar lebih gampang
