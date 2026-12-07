@@ -161,80 +161,10 @@ export default function Cari() {
       <h1 className="font-display text-2xl font-semibold text-navy sm:text-3xl">{pageTitle}</h1>
       <p className="mt-1.5 text-sm text-ink/50">
         {loading
-          ? 'AI lagi mencarikan rumah buat kamu...'
+          ? 'Mencari rumah buat kamu...'
           : `${totalTampil} properti ditemukan`}
       </p>
 
-      {aiData && (
-        <div className="mt-4">
-          {/* Chip filter hasil terjemahan AI -- bisa dihapus satu-satu */}
-          {aiData.chips?.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-xs font-semibold text-ink/50">Filter AI:</span>
-              {aiData.chips.map((chip) => (
-                <span
-                  key={chip.field}
-                  className="inline-flex items-center gap-1.5 rounded-full bg-forest/10 px-3 py-1 text-xs font-medium text-forest"
-                >
-                  {chip.label}
-                  <button
-                    type="button"
-                    aria-label={`Hapus filter ${chip.label}`}
-                    onClick={() => removeChip(chip.field)}
-                    className="font-bold leading-none text-forest/60 hover:text-forest"
-                  >
-                    ×
-                  </button>
-                </span>
-              ))}
-            </div>
-          )}
-
-          {aiData.relaksasi && (
-            <p className="mt-3 rounded-xl bg-amber-50 px-4 py-2.5 text-sm text-amber-800">
-              {aiData.relaksasi}
-            </p>
-          )}
-
-          {/* Tanya lanjutan */}
-          <form
-            className="mt-4 flex items-center gap-2 rounded-2xl border border-line bg-white px-4 py-2.5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              submitFollowUp();
-            }}
-          >
-            <input
-              type="text"
-              value={followUp}
-              onChange={(e) => setFollowUp(e.target.value)}
-              placeholder="Tanya lanjutan: yang hook aja, turunkan ke 2 M..."
-              className="w-full bg-transparent text-sm text-ink placeholder:text-ink/40 focus:outline-none"
-            />
-            <button
-              type="submit"
-              disabled={aiBusy}
-              className="flex-shrink-0 rounded-full bg-forest px-4 py-1.5 text-sm font-semibold text-white transition-colors hover:bg-forest-dark disabled:opacity-50"
-            >
-              {aiBusy ? 'Mencari...' : 'Tanya AI'}
-            </button>
-          </form>
-          {aiData.saranLanjutan?.length > 0 && (
-            <div className="mt-2 flex flex-wrap gap-2">
-              {aiData.saranLanjutan.map((saran) => (
-                <button
-                  key={saran}
-                  type="button"
-                  onClick={() => submitFollowUp(saran)}
-                  className="rounded-full border border-line bg-white px-3 py-1 text-xs text-ink/70 transition-colors hover:border-forest hover:text-forest"
-                >
-                  {saran}
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-      )}
 
       {kosong && (
         <div className="mt-8 rounded-2xl border border-line bg-white p-8 text-center">
@@ -242,7 +172,7 @@ export default function Cari() {
             Belum ada listing yang cocok untuk {rawQuery ? <>&ldquo;{rawQuery}&rdquo;</> : 'pencarian ini'}.
           </p>
           <p className="mt-1 text-sm text-ink/40">
-            Coba longgarkan kriterianya, hapus salah satu filter di atas, atau tanya dengan kata lain.
+            Coba longgarkan kriterianya atau cari dengan kata lain.
           </p>
           <Link to="/" className="mt-4 inline-block font-semibold text-forest underline">
             Kembali ke beranda
@@ -269,12 +199,7 @@ export default function Cari() {
       <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
         {aiData
           ? aiResults.map((r) => (
-              <ListingCard
-                key={r.listing.id}
-                listing={r.listing}
-                alasan={r.alasan}
-                jenisLabel={r.listing.jenisLabel}
-              />
+              <ListingCard key={r.listing.id} listing={r.listing} />
             ))
           : results.map((item) => <ListingCard key={item.id} listing={item} />)}
       </div>
