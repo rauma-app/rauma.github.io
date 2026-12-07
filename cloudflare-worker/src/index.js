@@ -645,7 +645,9 @@ async function extractAiIntentGemini(env, query, intentSebelumnya) {
       }
     );
     if (!res.ok) {
-      console.log("ai-search gemini gagal", res.status, (await res.text()).slice(0, 300));
+      const errText = (await res.text()).slice(0, 300);
+      console.log("ai-search gemini gagal", res.status, errText);
+      globalThis.__geminiDebug = res.status + " " + errText;
       return null;
     }
     const data = await res.json();
@@ -1490,6 +1492,7 @@ export default {
           relaksasi: ranked.relaksasi,
           saranLanjutan: aiSaranLanjutan(intent),
           sumber,
+          debugGemini: globalThis.__geminiDebug || null,
         });
       }
 
