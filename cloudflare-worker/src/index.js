@@ -553,6 +553,9 @@ function rankAiListings(listings, it, limit = 24) {
     // level paling awal yang memberi hasil terbanyak -- label relaksasinya
     // paling jujur dan hasil tidak ditambah listing yang makin melenceng.
     if (scored.length >= 3) { chosen = { level, scored }; break; }
+    // Level longgar terakhir hanya dipakai kalau benar-benar tidak ada hasil;
+    // sedikit hasil yang mendekati lebih baik daripada semua listing.
+    if (level === 4 && chosen && chosen.scored.length > 0) break;
     if (!chosen || scored.length > chosen.scored.length) chosen = { level, scored };
   }
   const { level, scored } = chosen || { level: 4, scored: [] };
