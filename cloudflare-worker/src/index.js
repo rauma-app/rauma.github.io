@@ -192,6 +192,9 @@ const AI_LOCATION_ALIASES = {
   "setiabudi": ["sukasari", "kota bandung", "setiabudi"],
   "summarecon": ["gedebage", "kota bandung", "summarecon"],
   "metro indah": ["rancasari", "kota bandung", "metro"],
+  "sarijadi": ["sukasari", "kota bandung", "sarijadi"],
+  "cihanjuang": ["parongpong", "bandung barat", "cihanjuang"],
+  "margahayu raya": ["buahbatu", "kota bandung", "margahayu"],
 };
 // Nama kecamatan Bandung Raya yang dikenali parser cadangan.
 const AI_KECAMATAN = [
@@ -307,10 +310,10 @@ function parseAiFallbackIntent(query) {
   if (km) { it.kamarMandiMin = Number(km[1]); t = t.replace(km[0], " "); }
   const kt = t.match(/(\d+)\s*(?:kt|kamar tidur|kamar)\b/);
   if (kt) it.kamarTidurMin = Number(kt[1]);
-  const lt = t.match(/(?:lt|luas tanah)\s*(?:min\w*)?\s*(\d+)/);
-  if (lt) it.luasTanahMin = Number(lt[1]);
-  const lb = t.match(/(?:lb|luas bangunan)\s*(?:min\w*)?\s*(\d+)/);
-  if (lb) it.luasBangunanMin = Number(lb[1]);
+  const lt = t.match(/(?:lt|luas tanah)\s*(?:min\w*|kurang lebih|sekitar|kisaran|±|\+-)?\s*(\d+)/);
+  if (lt) it.luasTanahMin = Math.round(Number(lt[1]) * (/kurang lebih|sekitar|kisaran/.test(lt[0]) ? 0.85 : 1));
+  const lb = t.match(/(?:lb|luas bangunan)\s*(?:min\w*|kurang lebih|sekitar|kisaran|±|\+-)?\s*(\d+)/);
+  if (lb) it.luasBangunanMin = Math.round(Number(lb[1]) * (/kurang lebih|sekitar|kisaran/.test(lb[0]) ? 0.85 : 1));
 
   const wajib = (key, re) => { if (re.test(t) && !it.overviewWajib.includes(key)) it.overviewWajib.push(key); };
   const ingin = (key, re) => { if (re.test(t) && !it.overviewDiinginkan.includes(key)) it.overviewDiinginkan.push(key); };
@@ -594,7 +597,8 @@ async function extractAiIntentGemini(env, query, intentSebelumnya) {
     "Isi hanya kriteria yang benar-benar disebut; sisanya null atau array kosong. Jangan mengarang.",
     "Harga dalam Rupiah penuh (2,5 M = 2500000000, 500jt = 500000000). Angka harga tunggal tanpa kata kisaran = hargaMax.",
     "kabupaten hanya salah satu: kota bandung, kabupaten bandung, bandung barat, cimahi, sumedang, bogor, bandung.",
-    "kecamatan huruf kecil, ejaan baku (buahbatu, ujung berung, bojongsoang). Alias: kbp=kecamatan padalarang kabupaten bandung barat; bubat/buah batu=kecamatan buahbatu; kbb=bandung barat.",
+    "kecamatan huruf kecil, ejaan baku (buahbatu, ujung berung, bojongsoang). Alias: kbp=kecamatan padalarang kabupaten bandung barat; bubat/buah batu=kecamatan buahbatu; kbb=bandung barat; sarijadi=kecamatan sukasari kota bandung. Nama kawasan/kelurahan yang bukan kecamatan: isi kecamatan induknya bila tahu, dan masukkan nama kawasannya ke kataKunci.",
+    "Luas tanah/bangunan ‘kurang lebih/sekitar X’: isi luasTanahMin/luasBangunanMin sebesar 85% dari X. Angka luas tanpa satuan setelah kata luas = m2.",
     `overviewWajib/overviewDiinginkan hanya dari kunci ini: ${overviewKeys}.`,
     "Kriteria tegas (bisa KPR, akses 2 mobil, hook, siap huni) masuk overviewWajib; kriteria lunak (dekat sekolah/tol/rs, bebas banjir) masuk overviewDiinginkan.",
     intentSebelumnya
@@ -681,12 +685,16 @@ function mergeAiIntent(base, perubahan) {
 // Tentukan intent akhir: cache -> Gemini -> parser regex (fallback).
 async function resolveAiIntent(env, query, intentSebelumnya) {
   const fallback = parseAiFallbackIntent(query);
+  const kataQuery = aiNormText(query).split(" ").filter(Boolean);
   const kompleks =
     Boolean(intentSebelumnya) ||
     fallback.overviewWajib.length > 0 ||
     fallback.overviewDiinginkan.length > 0 ||
-    fallback.kamarTidurMin || fallback.cicilanMaxPerBulan || fallback.tujuan ||
-    /asri|tenang|nyaman|halaman|buat|untuk|cocok|dekat|deket|akses|lingkungan/.test(aiNormText(query));
+    fallback.kamarTidurMin || fallback.kamarMandiMin ||
+    fallback.luasTanahMin || fallback.luasBangunanMin ||
+    fallback.cicilanMaxPerBulan || fallback.tujuan ||
+    kataQuery.length >= 6 ||
+    /asri|tenang|nyaman|halaman|buat|untuk|cocok|dekat|deket|akses|lingkungan|luas|kurang lebih|sekitar/.test(aiNormText(query));
   if (!env.GEMINI_API_KEY || !kompleks) {
     return {
       intent: intentSebelumnya ? mergeAiIntent(intentSebelumnya, fallback) : fallback,
