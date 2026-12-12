@@ -12,6 +12,7 @@ import iconTermurah from '../assets/icons/termurah.svg';
 import iconTermahal from '../assets/icons/termahal.svg';
 import iconSubsidi from '../assets/icons/rumah_subsidi.svg';
 import iconCariProperti from '../assets/icons/jual_cepat.svg';
+import iconRuko from '../assets/icons/kpr_syariah.svg';
 import iconKalkulatorKPR from '../assets/icons/nabung.svg';
 
 const CATEGORY_SHORTCUTS = [
@@ -19,6 +20,7 @@ const CATEGORY_SHORTCUTS = [
   { icon: iconTermahal, label: 'Rumah Premium', to: '/termahal' },
   { icon: iconSubsidi, label: 'Rumah Subsidi', to: '/subsidi' },
   { icon: iconCariProperti, label: 'Carikan Properti', to: '/carikan-properti' },
+  { icon: iconRuko, label: 'Ruko', to: '/ruko' },
   { icon: iconKalkulatorKPR, label: 'Kalkulator KPR', to: '/kalkulator-kpr' },
 ];
 
