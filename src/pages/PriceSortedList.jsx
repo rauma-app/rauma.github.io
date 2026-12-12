@@ -7,7 +7,7 @@ import Pagination from '../components/Pagination';
 import Seo from '../components/Seo';
 
 const PAGE_SIZE = 8;
-const EXCLUDED_TYPES = ['subsidi', 'jual_cepat', 'take_over_kpr']; // kategori khusus, gak ikut daftar umum ini
+const EXCLUDED_TYPES = ['subsidi', 'jual_cepat', 'ruko', 'take_over_kpr']; // kategori khusus, gak ikut daftar umum ini
 
 // Dua halaman berbasis RENTANG HARGA. Alamat lama (/termurah, /termahal) sengaja
 // dipertahankan supaya link yang sudah tersebar & hasil Google tidak rusak.

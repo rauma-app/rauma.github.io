@@ -59,11 +59,11 @@ const MATERIAL_FIELDS = [
 const TYPE_LABELS = {
   pribadi: 'Pribadi',
   perumahan: 'Perumahan',
-  take_over_kpr: 'Take Over KPR',
+  ruko: 'Ruko',
   subsidi: 'Subsidi',
 };
 
-const CICILAN_TYPES = ['perumahan', 'subsidi', 'take_over_kpr'];
+const CICILAN_TYPES = ['perumahan', 'subsidi', 'ruko'];
 
 const emptyForm = {
   type: 'pribadi',
@@ -191,14 +191,14 @@ export default function Posting() {
   const limitReached = !isEditMode && listingCount !== null && listingCount >= listingLimit;
 
   // Kategori yang boleh dipilih, beda-beda tergantung role:
-  //  - Admin utama : semua kategori
-  //  - Premium     : pribadi, take_over_kpr, subsidi, DAN perumahan
-  //  - User biasa  : pribadi, take_over_kpr, subsidi
-  const typeOptions = userIsAdmin
-    ? ['pribadi', 'take_over_kpr', 'perumahan', 'subsidi']
-    : userIsPremium
-      ? ['pribadi', 'take_over_kpr', 'perumahan', 'subsidi']
-      : ['pribadi', 'take_over_kpr', 'subsidi'];
+  //  - Admin (centang kuning) & Premium (centang biru): semua, termasuk Ruko
+  //  - User biasa: pribadi & subsidi saja (Ruko terkunci, dicek juga di server)
+  // Mode edit iklan ruko milik sendiri tetap boleh walau premium sudah habis.
+  const typeOptions = userIsAdmin || userIsPremium
+    ? ['pribadi', 'ruko', 'perumahan', 'subsidi']
+    : isEditMode && form.type === 'ruko'
+      ? ['pribadi', 'ruko', 'subsidi']
+      : ['pribadi', 'subsidi'];
 
   // Cek limit listing milik user dari Cloudflare D1
   useEffect(() => {
@@ -592,7 +592,13 @@ export default function Posting() {
         return;
       }
 
-      if (!form.bedrooms || !form.bathrooms) {
+      // Ruko: kamar tidur/mandi opsional (banyak ruko memang tanpa kamar),
+      // tapi judul WAJIB karena jadi alamat URL /ruko/judul-ruko.
+      if (form.type === 'ruko' && !form.title.trim()) {
+        setError('Judul wajib diisi untuk ruko (jadi alamat link /ruko/judul-ruko).');
+        return;
+      }
+      if (form.type !== 'ruko' && (!form.bedrooms || !form.bathrooms)) {
         setError('Kamar Tidur dan Kamar Mandi wajib diisi.');
         return;
       }
@@ -784,9 +790,13 @@ export default function Posting() {
       // URL final: /id/id plus slug dari judul (kalau ada judulnya) biar
       // linknya sekalian SEO-friendly dari awal.
       const titleSlugForUrl = slugifyTitle(payload.title);
-      const finalUrl = titleSlugForUrl
-        ? `/id/${payload.id}/${titleSlugForUrl}`
-        : `/id/${payload.id}`;
+      // Ruko: URL tanpa ID, pakai slug unik dari server (terkunci,
+      // tidak berubah walau judul nanti diedit).
+      const finalUrl = payload.type === 'ruko'
+        ? `/ruko/${saveResult?.slug || titleSlugForUrl}`
+        : titleSlugForUrl
+          ? `/id/${payload.id}/${titleSlugForUrl}`
+          : `/id/${payload.id}`;
 
       // 4. Kirim notifikasi email ke admin tiap ada listing BARU (bukan edit)
       // biar gak perlu bolak-balik cek Tinjau Iklan. Pakai FormSubmit yang

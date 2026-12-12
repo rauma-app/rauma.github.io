@@ -24,7 +24,7 @@ export default function TentangKami() {
           Lewat Rauma, penjual perorangan maupun pengembang perumahan bisa memasang
           iklan rumahnya secara gratis, sementara pencari rumah bisa menjelajahi
           berbagai pilihan hunian — mulai dari rumah pribadi, rumah subsidi, rumah
-          take over KPR, hingga listing dari perumahan resmi — semua dalam satu tempat.
+          ruko, hingga listing dari perumahan resmi — semua dalam satu tempat.
         </p>
 
         <div>
@@ -32,7 +32,7 @@ export default function TentangKami() {
           <ul className="mt-3 space-y-2">
             <li>🏠 Pasang iklan rumah gratis, tanpa biaya tersembunyi</li>
             <li>💰 Kategori khusus rumah dibawah 1M, rumah premium, dan subsidi</li>
-            <li>🔄 Listing rumah take over KPR bagi yang ingin oper-alihkan cicilan</li>
+            <li>🏪 Listing ruko untuk usaha dan investasi</li>
             <li>📊 Simulasi tabungan untuk membantu rencana pembelian rumah</li>
           </ul>
         </div>

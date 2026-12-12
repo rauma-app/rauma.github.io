@@ -14,7 +14,7 @@ import { useAuth } from './context/AuthContext';
 // bikin ukuran JS awal jauh lebih kecil (dampak ke skor PageSpeed).
 const Home = lazy(() => import('./pages/Home'));
 const PriceSortedList = lazy(() => import('./pages/PriceSortedList'));
-const TakeOverKPRPage = lazy(() => import('./pages/TakeOverKPRPage'));
+const RukoPage = lazy(() => import('./pages/TakeOverKPRPage'));
 const CariProperti = lazy(() => import('./pages/CariProperti'));
 const Cari = lazy(() => import('./pages/Cari'));
 const KalkulatorKPR = lazy(() => import('./pages/KalkulatorKPR'));
@@ -108,7 +108,9 @@ export default function App() {
             <Route path="/carikan-properti" element={<CariProperti />} />
             <Route path="/cari" element={<Cari />} />
             <Route path="/cari/:slug" element={<Cari />} />
-            <Route path="/take-over-kpr" element={<TakeOverKPRPage />} />
+            <Route path="/take-over-kpr" element={<Navigate to="/ruko" replace />} />
+            <Route path="/ruko" element={<RukoPage />} />
+            <Route path="/ruko/:slug" element={<Listing />} />
             <Route path="/kalkulator-kpr" element={<KalkulatorKPR />} />
             <Route path="/tentang-kami" element={<TentangKami />} />
             <Route path="/kebijakan-privasi" element={<KebijakanPrivasi />} />

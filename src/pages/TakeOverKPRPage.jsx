@@ -1,14 +1,16 @@
 import React from 'react';
 import { SpecialCategoryList } from './SpecialCategoryList';
 
-export default function TakeOverKPRPage() {
+// Kategori Ruko: sengaja TIDAK ditampilkan di beranda, hanya bisa
+// diakses lewat /ruko langsung (dan sitemap untuk Google).
+export default function RukoPage() {
   return (
     <SpecialCategoryList
-      type="take_over_kpr"
-      title="Take Over KPR"
-      intro="Rumah yang masih dalam cicilan KPR dan dioper-alihkan (take over) ke pembeli baru. Hubungi penjual lewat kontak di tiap listing untuk detail sisa cicilan dan proses take over ke bank terkait."
-      seoDescription="Cari rumah take over KPR di seluruh Indonesia — lanjutkan cicilan KPR rumah yang sudah berjalan dengan harga lebih terjangkau. Temukan listing take over KPR terbaru di Rauma."
-      path="/take-over-kpr"
+      type="ruko"
+      title="Ruko Dijual"
+      intro="Ruko dijual untuk usaha dan investasi. Hubungi penjual lewat kontak di tiap listing untuk detail dan jadwal survei."
+      seoDescription="Cari ruko dijual di Bandung dan sekitarnya untuk usaha dan investasi. Lihat listing ruko terbaru di Rauma."
+      path="/ruko"
     />
   );
 }

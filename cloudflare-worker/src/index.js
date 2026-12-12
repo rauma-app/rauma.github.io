@@ -244,7 +244,7 @@ function aiCleanStringList(v, maxItems, maxLen) {
 function validateAiIntent(raw) {
   const it = aiEmptyIntent();
   if (!raw || typeof raw !== "object") return it;
-  if (["pribadi", "perumahan", "tanah"].includes(raw.jenis)) it.jenis = raw.jenis;
+  if (["pribadi", "perumahan", "tanah", "ruko"].includes(raw.jenis)) it.jenis = raw.jenis;
   const kab = aiNormText(raw.kabupaten);
   if (AI_KABUPATEN.includes(kab)) it.kabupaten = kab;
   it.kecamatan = aiCleanStringList(raw.kecamatan, 5, 40).filter((s) => /^[a-z ]+$/.test(s));
@@ -344,7 +344,8 @@ function parseAiFallbackIntent(query) {
   ingin("security_24", /security|keamanan 24/);
   if (/\bshm\b/.test(t)) it.sertifikat.push("SHM");
   if (/\bhgb\b/.test(t)) it.sertifikat.push("HGB");
-  if (/\btanah\b/.test(t) && !/\brumah\b/.test(t)) it.jenis = "tanah";
+  if (/\bruko\b/.test(t)) it.jenis = "ruko";
+  else if (/\btanah\b/.test(t) && !/\brumah\b/.test(t)) it.jenis = "tanah";
   else if (/\bperumahan\b|\bcluster baru\b/.test(t)) it.jenis = "perumahan";
   else if (/rumah pribadi|second|bekas/.test(t)) it.jenis = "pribadi";
   if (/\bkos(t)?\b|kontrakan/.test(t)) it.tujuan = "kos";
@@ -437,7 +438,7 @@ function aiJenisLabel(listing) {
   const type = aiNormText(listing.type);
   if (type === "perumahan") return "Perumahan";
   if (type === "subsidi") return "Subsidi";
-  if (type === "take_over_kpr") return "Take Over KPR";
+  if (type === "ruko") return "Ruko";
   if (aiNormText(listing.category).includes("tanah")) return "Tanah";
   return "Pribadi";
 }
@@ -454,14 +455,19 @@ function scoreAiListing(listing, it, level = 0) {
   const alasan = [];
   let skor = 0;
 
-  if (it.jenis) {
+  {
     const type = aiNormText(listing.type);
-    const cocok =
-      (it.jenis === "pribadi" && (type === "pribadi" || type === "")) ||
-      (it.jenis === "perumahan" && type === "perumahan") ||
-      (it.jenis === "tanah" && aiNormText(listing.category).includes("tanah"));
-    if (!cocok && level < 4) return null;
-    if (cocok) skor += 5;
+    // Ruko tidak ikut pencarian umum; hanya muncul kalau memang dicari.
+    if (type === "ruko" && it.jenis !== "ruko") return null;
+    if (it.jenis) {
+      const cocok =
+        (it.jenis === "pribadi" && (type === "pribadi" || type === "")) ||
+        (it.jenis === "perumahan" && type === "perumahan") ||
+        (it.jenis === "ruko" && type === "ruko") ||
+        (it.jenis === "tanah" && aiNormText(listing.category).includes("tanah"));
+      if (!cocok && level < 4) return null;
+      if (cocok) skor += 5;
+    }
   }
   if (it.kabupaten) {
     const cocok = kab.includes(it.kabupaten) || it.kabupaten.includes(kab);
@@ -612,7 +618,7 @@ async function extractAiIntentGemini(env, query, intentSebelumnya) {
   const schema = {
     type: "OBJECT",
     properties: {
-      jenis: { type: "STRING", enum: ["pribadi", "perumahan", "tanah"], nullable: true },
+      jenis: { type: "STRING", enum: ["pribadi", "perumahan", "tanah", "ruko"], nullable: true },
       kabupaten: { type: "STRING", nullable: true },
       kecamatan: { type: "ARRAY", items: { type: "STRING" } },
       hargaMin: { type: "NUMBER", nullable: true },
@@ -738,6 +744,38 @@ export default {
     const url = new URL(request.url);
     const path = url.pathname;
     const method = request.method;
+
+    // --- Ruko: slug judul unik & terkunci (URL /ruko/:slug tanpa ID) ---
+    function slugifyTitleText(title) {
+      return String(title || "").toLowerCase().trim()
+        .replace(/[^a-z0-9\s-]/g, "").replace(/\s+/g, "-")
+        .replace(/-+/g, "-").replace(/^-|-$/g, "").slice(0, 90).replace(/-$/g, "");
+    }
+    let slugColumnReady = null;
+    async function ensureSlugColumn() {
+      if (!slugColumnReady) {
+        slugColumnReady = (async () => {
+          try { await env.DB.prepare("ALTER TABLE listings ADD COLUMN slug TEXT").run(); }
+          catch { /* kolom sudah ada */ }
+        })();
+      }
+      return slugColumnReady;
+    }
+    async function isPremiumUid(uid) {
+      try {
+        const row = await env.DB.prepare("SELECT uid FROM premium_accounts WHERE uid = ?").bind(uid).first();
+        return Boolean(row);
+      } catch { return false; }
+    }
+    async function uniqueRukoSlug(title, excludeId) {
+      const base = slugifyTitleText(title) || "ruko";
+      const { results } = await env.DB.prepare(
+        "SELECT slug FROM listings WHERE type = 'ruko' AND slug IS NOT NULL AND CAST(id AS TEXT) != ?"
+      ).bind(String(excludeId || "")).all();
+      const taken = new Set((results || []).map((r) => r.slug));
+      if (!taken.has(base)) return base;
+      for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
+    }
 
     // --- Proxy handler login Google ke Firebase asli ---
     // authDomain di src/firebase.js sekarang "rauma.id" (bukan lagi
@@ -874,8 +912,9 @@ export default {
     }
 
     const idMatch = path.match(/^\/id\/([^/]+)(?:\/.*)?$/);
+    const rukoMatch = path.match(/^\/ruko\/([^/]+)\/?$/);
 
-    if (idMatch) {
+    if (idMatch || rukoMatch) {
       const userAgent = request.headers.get("User-Agent") || "";
       const isBot = BOT_UA_PATTERN.test(userAgent);
 
@@ -896,14 +935,20 @@ export default {
       }
 
       try {
-        const listing = await env.DB.prepare(
-          `SELECT listings.*, user_profiles.username AS ownerUsername
-           FROM listings
-           LEFT JOIN user_profiles ON user_profiles.uid = listings.ownerUid
-           WHERE listings.id = ?`
-        )
-          .bind(idMatch[1])
-          .first();
+        await ensureSlugColumn();
+        const listing = rukoMatch
+          ? await env.DB.prepare(
+              `SELECT listings.*, user_profiles.username AS ownerUsername
+               FROM listings
+               LEFT JOIN user_profiles ON user_profiles.uid = listings.ownerUid
+               WHERE listings.type = 'ruko' AND listings.slug = ?`
+            ).bind(decodeURIComponent(rukoMatch[1])).first()
+          : await env.DB.prepare(
+              `SELECT listings.*, user_profiles.username AS ownerUsername
+               FROM listings
+               LEFT JOIN user_profiles ON user_profiles.uid = listings.ownerUid
+               WHERE listings.id = ?`
+            ).bind(idMatch[1]).first();
 
         // Listing gak ketemu (mis. sudah dihapus) -- jangan kasih bot
         // error aneh, tetap kasih HTML asli apa adanya.
@@ -942,7 +987,7 @@ export default {
           seoDescription = `${listing.perumahanName} - hunian di ${lokasiText} mulai ${priceShort}. Lihat detail lengkap & hubungi penjual di Rauma.`;
         } else if (listing.title) {
           seoTitle = `${listing.title} - ${priceShort}`;
-          seoDescription = `${listing.title}. Rumah dijual di ${lokasiText} harga ${priceShort}. Lihat detail & hubungi penjual di Rauma.`;
+          seoDescription = `${listing.title}. ${listing.type === "ruko" ? "Ruko" : "Rumah"} dijual di ${lokasiText} harga ${priceShort}. Lihat detail & hubungi penjual di Rauma.`;
         } else {
           seoTitle = `Rumah Dijual di ${lokasiText} - ${priceShort}`;
           seoDescription = `Rumah dijual di ${lokasiText} harga ${priceShort}. Lihat detail & hubungi penjual di Rauma.`;
@@ -1152,16 +1197,20 @@ export default {
       // yang search lokasi itu di web. Route-nya ikut src/App.jsx:
       //   - semua listing -> /id/:id (URL /perumahan/:slug sudah tidak dipakai)
       if (path === "/sitemap-detail.xml" && method === "GET") {
+        await ensureSlugColumn();
         const rows = await env.DB.prepare(
-          `SELECT id, created_at FROM listings WHERE status = 'approved' ORDER BY created_at DESC LIMIT 45000`
+          `SELECT id, type, slug, created_at FROM listings WHERE status = 'approved' ORDER BY created_at DESC LIMIT 45000`
         ).all();
 
         const urlEntries = (rows.results || []).map((row) => {
-          const loc = `https://rauma.id/id/${row.id}`;
+          const loc = row.type === "ruko" && row.slug
+            ? `https://rauma.id/ruko/${row.slug}`
+            : `https://rauma.id/id/${row.id}`;
           const lastmod = row.created_at ? String(row.created_at).slice(0, 10) : "";
           return `  <url><loc>${loc}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}<priority>0.6</priority></url>`;
         });
 
+        urlEntries.unshift(`  <url><loc>https://rauma.id/ruko</loc><priority>0.7</priority></url>`);
         const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urlEntries.join("\n")}\n</urlset>`;
 
         return new Response(xml, {
@@ -1742,7 +1791,7 @@ export default {
       // =============================================================
       // 2. ENDPOINT DATABASE D1 (/api/listings)
       // =============================================================
-      if (path.startsWith("/api/listings")) {
+      if (path.startsWith("/api/listings") || path.startsWith("/api/ruko/")) {
         const pathParts = path.split("/").filter(Boolean);
 
         // GET /api/listings/locations?type=pribadi -- publik. Daftar kota/kabupaten
@@ -1837,7 +1886,7 @@ export default {
 
           return edgeCached(300, `${url.origin}/api/listings/${encodeURIComponent(id)}/related?limit=${limit}`, async () => {
           const base = await env.DB.prepare(
-            "SELECT id, kabupaten, kecamatan, location, price FROM listings WHERE id = ?"
+            "SELECT id, type, kabupaten, kecamatan, location, price FROM listings WHERE id = ?"
           ).bind(id).first();
           if (!base) return [];
 
@@ -1856,9 +1905,11 @@ export default {
           const binds = [id, kab, kab];
           if (hasPrice) binds.push(basePrice);
 
+          const typeCond = base.type === "ruko" ? "type = 'ruko'" : "(type IS NULL OR type != 'ruko')";
           const { results } = await env.DB.prepare(
             `SELECT * FROM listings
              WHERE status = 'approved'
+               AND ${typeCond}
                AND CAST(id AS TEXT) != ?
                AND (kabupaten = ? OR location = ?)
              ORDER BY ${orderBy}
@@ -1885,6 +1936,19 @@ export default {
 
           return ranked.slice(0, limit).map((r) => r.row);
           });
+        }
+
+        // GET /api/ruko/:slug -- publik, detail ruko tanpa ID di URL.
+        if (pathParts.length === 3 && pathParts[1] === "ruko" && method === "GET") {
+          await ensureSlugColumn();
+          const result = await env.DB.prepare(
+            `SELECT listings.*, user_profiles.username AS ownerUsername
+             FROM listings
+             LEFT JOIN user_profiles ON user_profiles.uid = listings.ownerUid
+             WHERE listings.type = 'ruko' AND listings.slug = ?`
+          ).bind(decodeURIComponent(pathParts[2])).first();
+          if (!result) return json({ error: "Ruko tidak ditemukan" }, 404);
+          return json(result);
         }
 
         // GET /api/listings/:id -- publik (detail 1 properti)
@@ -2174,11 +2238,28 @@ export default {
           const idToSave = body.id || `item_${Date.now()}`;
           const admin = isAdminUid(authed.uid);
 
-          const existing = await env.DB.prepare("SELECT ownerUid FROM listings WHERE id = ?")
+          await ensureSlugColumn();
+          const existing = await env.DB.prepare("SELECT ownerUid, type, slug FROM listings WHERE id = ?")
             .bind(idToSave)
             .first();
           if (existing && existing.ownerUid !== authed.uid && !admin) {
             return forbidden("Bukan pemilik iklan ini");
+          }
+
+          // Ruko terkunci: hanya admin (centang kuning) & premium (centang
+          // biru) yang bisa posting. Pemilik ruko lama tetap boleh edit
+          // miliknya walau premium sudah habis.
+          let rukoSlug = null;
+          if (body.type === "ruko") {
+            if (!String(body.title || "").trim()) {
+              return json({ error: "Judul wajib diisi untuk ruko" }, 400);
+            }
+            const editingOwnRuko = existing && existing.type === "ruko" && existing.ownerUid === authed.uid;
+            if (!admin && !editingOwnRuko && !(await isPremiumUid(authed.uid))) {
+              return forbidden("Kategori Ruko hanya untuk akun Premium dan Admin");
+            }
+            // Slug terkunci: edit judul tidak mengubah alamat link.
+            rukoSlug = existing?.slug || (await uniqueRukoSlug(body.title, idToSave));
           }
 
           if (!admin && (await tooManyRequests(`post-listing:${authed.uid}`, 20, 3600))) {
@@ -2213,8 +2294,8 @@ export default {
               phone, seller_phone, whatsapp, seller_uid, ownerUid, ownerName, ownerPhoto,
               images, status,
               materialPondasi, materialDinding, materialAtap, materialKusen, materialLantai, materialKloset,
-              perumahanName, perumahanPhoto, unitTypes, overview, bedroomsExtra, bathroomsExtra, lebarMuka, tahunBangun
-            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
+              perumahanName, perumahanPhoto, unitTypes, overview, bedroomsExtra, bathroomsExtra, lebarMuka, tahunBangun, slug
+            ) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)
             ON CONFLICT(id) DO UPDATE SET
               title=excluded.title, type=excluded.type, category=excluded.category, price=excluded.price,
               cicilanPerBulan=excluded.cicilanPerBulan, location=excluded.location, kabupaten=excluded.kabupaten,
@@ -2234,7 +2315,8 @@ export default {
               bedroomsExtra=COALESCE(excluded.bedroomsExtra, listings.bedroomsExtra),
               bathroomsExtra=COALESCE(excluded.bathroomsExtra, listings.bathroomsExtra),
               lebarMuka=excluded.lebarMuka,
-              tahunBangun=excluded.tahunBangun`
+              tahunBangun=excluded.tahunBangun,
+              slug=excluded.slug`
           )
             .bind(
               idToSave,
@@ -2282,11 +2364,12 @@ export default {
               // Lebar muka & tahun bangun: satu nilai per iklan (bukan per tipe unit).
               // Angka tak valid -> NULL; tahun dibulatkan jadi bilangan bulat.
               Number.isFinite(toNumberOrNull(body.lebarMuka)) ? toNumberOrNull(body.lebarMuka) : null,
-              Number.isFinite(toNumberOrNull(body.tahunBangun)) ? Math.round(toNumberOrNull(body.tahunBangun)) : null
+              Number.isFinite(toNumberOrNull(body.tahunBangun)) ? Math.round(toNumberOrNull(body.tahunBangun)) : null,
+              rukoSlug
             )
             .run();
 
-          return json({ success: true, id: idToSave }, 201);
+          return json({ success: true, id: idToSave, slug: rukoSlug }, 201);
         }
       }
 

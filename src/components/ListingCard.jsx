@@ -10,10 +10,11 @@ export default function ListingCard({ listing, alasan, jenisLabel }) {
   // punya field `location`, jadi tetap tampilkan itu kalau kabupaten kosong.
   const kabupatenText = listing.kabupaten || listing.location || '';
   const titleSlug = slugifyTitle(listing.title);
+  const isRuko = listing.type === 'ruko';
 
   return (
     <Link
-      to={titleSlug ? `/id/${listing.id}/${titleSlug}` : `/id/${listing.id}`}
+      to={isRuko ? `/ruko/${listing.slug || titleSlug}` : titleSlug ? `/id/${listing.id}/${titleSlug}` : `/id/${listing.id}`}
       className="group block overflow-hidden rounded-2xl border border-line bg-paper transition-shadow hover:shadow-lg"
     >
       <div className="relative">

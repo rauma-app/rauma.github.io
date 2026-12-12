@@ -11,7 +11,7 @@ const SECTIONS = [
       { label: 'Dibawah 1M', to: '/termurah' },
       { label: 'Rumah Premium', to: '/termahal' },
       { label: 'Rumah Subsidi', to: '/subsidi' },
-      { label: 'Take Over KPR', to: '/take-over-kpr' },
+      { label: 'Ruko', to: '/ruko' },
     ],
   },
   {

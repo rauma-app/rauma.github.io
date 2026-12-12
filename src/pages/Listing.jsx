@@ -85,7 +85,7 @@ function SpecCard({ Icon, label, value }) {
 }
 
 export default function Listing() {
-  const { id } = useParams();
+  const { id, slug } = useParams();
   const navigate = useNavigate();
   const [listing, setListing] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -122,8 +122,12 @@ export default function Listing() {
     // iklan lain cuma scroll ke atas dan tetap di iklan yang sama.
     if (loading) return;
     const titleSlug = slugifyTitle(listing.title);
-    const canonical = titleSlug ? `/id/${listing.id}/${titleSlug}` : `/id/${listing.id}`;
-    if (!id || String(listing.id) !== String(id)) return;
+    const canonical = listing.type === 'ruko'
+      ? `/ruko/${listing.slug || titleSlug}`
+      : titleSlug ? `/id/${listing.id}/${titleSlug}` : `/id/${listing.id}`;
+    if (slug) {
+      if (String(listing.slug || titleSlug) !== String(slug)) return;
+    } else if (!id || String(listing.id) !== String(id)) return;
     if (window.location.pathname !== canonical) {
       // window.history.replaceState (bukan navigate) supaya cuma ganti
       // teks di address bar: gak memicu render ulang router & gak
@@ -131,7 +135,7 @@ export default function Listing() {
       window.history.replaceState(window.history.state, '', canonical + window.location.search + window.location.hash);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [listing, loading, id]);
+  }, [listing, loading, id, slug]);
 
   useEffect(() => {
     // Penanda "request ini masih berlaku?" -- kepake di bawah buat nolak
@@ -147,7 +151,7 @@ export default function Listing() {
       setSelectedTypeIndex(0);
       setDescExpanded(false);
       try {
-        const data = await d1Api.getListingById(id);
+        const data = slug ? await d1Api.getRukoBySlug(slug) : await d1Api.getListingById(id);
         if (cancelled) return; // request ini sudah basi, abaikan hasilnya
         if (data) {
           // Parse gambar dengan aman
@@ -208,7 +212,7 @@ export default function Listing() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, slug]);
 
   useEffect(() => {
     if (!listing?.id || !(listing.kabupaten || listing.location)) {
@@ -341,7 +345,7 @@ export default function Listing() {
   const waNumber = (listing.whatsapp || '').replace(/[^0-9]/g, '');
   const waLink = waNumber
     ? `https://wa.me/${waNumber.startsWith('0') ? '62' + waNumber.slice(1) : waNumber}?text=${encodeURIComponent(
-        `Halo, saya tertarik dengan rumah di ${listing.kecamatan ? listing.kecamatan + ' - ' : ''}${listing.kabupaten}${
+        `Halo, saya tertarik dengan ${listing.type === 'ruko' ? 'ruko' : 'rumah'} di ${listing.kecamatan ? listing.kecamatan + ' - ' : ''}${listing.kabupaten}${
           activeType?.name ? ` (${activeType.name})` : ''
         } (${formattedPriceWA}).\n\n${listingUrl}`
       )}`
@@ -379,7 +383,7 @@ export default function Listing() {
     ? `${listing.perumahanName} - hunian di ${lokasiText} mulai ${formattedPriceShort}.${
         daftarTipe ? ` Tersedia tipe ${daftarTipe}.` : ''
       } Lihat detail lengkap & hubungi penjual di Rauma.`
-    : `${listing.title ? `${listing.title}. ` : ''}Rumah dijual di ${lokasiText} harga ${formattedPriceFull}. Lihat detail & hubungi penjual di Rauma.`;
+    : `${listing.title ? `${listing.title}. ` : ''}${listing.type === 'ruko' ? 'Ruko' : 'Rumah'} dijual di ${lokasiText} harga ${formattedPriceFull}. Lihat detail & hubungi penjual di Rauma.`;
 
   const adminList = Array.isArray(ADMIN_UIDS) ? ADMIN_UIDS : [];
   const isOwnerAdmin = adminList.includes(listing.ownerUid);
@@ -387,7 +391,9 @@ export default function Listing() {
   const isOwnerVerified = isOwnerAdmin || isOwnerPremium;
 
   const titleSlug = slugifyTitle(listing.title);
-  const canonicalPath = titleSlug ? `/id/${listing.id}/${titleSlug}` : `/id/${listing.id}`;
+  const canonicalPath = listing.type === 'ruko'
+    ? `/ruko/${listing.slug || titleSlug}`
+    : titleSlug ? `/id/${listing.id}/${titleSlug}` : `/id/${listing.id}`;
 
   return (
     <div className="mx-auto max-w-3xl px-4 py-6">

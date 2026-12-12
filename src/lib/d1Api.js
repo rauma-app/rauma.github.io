@@ -178,6 +178,20 @@ export const d1Api = {
   // Catat 1 "dilihat" buat listing ini (dedup per hari, lihat Worker).
   // Sengaja gak "throw" kalau gagal -- fitur ini cuma pelengkap, gak
   // boleh sampai bikin halaman iklan gagal tampil gara-gara ini error.
+
+  // Detail ruko lewat slug judul (/ruko/:slug), tanpa ID di URL.
+  async getRukoBySlug(slug) {
+    try {
+      const res = await fetch(`${API_BASE_URL}/ruko/${encodeURIComponent(slug)}`);
+      if (!res.ok) return null;
+      const data = await res.json();
+      return normalizeListing(data);
+    } catch (err) {
+      console.error('Error d1Api.getRukoBySlug:', err);
+      return null;
+    }
+  },
+
   async recordListingView(listingId) {
     try {
       await fetch(`${API_BASE_URL}/listings/${listingId}/view`, {

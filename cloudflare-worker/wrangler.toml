@@ -52,3 +52,7 @@ zone_name = "rauma.id"
 [[routes]]
 pattern = "rauma.id/perumahan/*"
 zone_name = "rauma.id"
+
+[[routes]]
+pattern = "rauma.id/ruko/*"
+zone_name = "rauma.id"
