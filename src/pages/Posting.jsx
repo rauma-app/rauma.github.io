@@ -60,10 +60,20 @@ const TYPE_LABELS = {
   pribadi: 'Pribadi',
   perumahan: 'Perumahan',
   ruko: 'Ruko',
-  subsidi: 'Subsidi',
+  tanah: 'Tanah',
 };
 
-const CICILAN_TYPES = ['perumahan', 'subsidi', 'ruko'];
+const CICILAN_TYPES = ['perumahan', 'ruko', 'tanah'];
+
+// Overview yang relevan buat tanah (tanpa lantai/carport/furnished/dll).
+const TANAH_OVERVIEW_KEYS = new Set([
+  'hook', 'hadap_utara', 'hadap_timur', 'hadap_selatan', 'hadap_barat',
+  'nego', 'harga_net', 'kpr', 'cash',
+  'cctv', 'security_24', 'one_gate', 'perumahan', 'cluster', 'bebas_banjir',
+  'jalan_1_mobil', 'jalan_2_mobil', 'jalan_3_mobil',
+  'dekat_pasar', 'dekat_tol', 'dekat_sekolah', 'dekat_rs', 'dekat_transportasi',
+  'taman',
+]);
 
 const emptyForm = {
   type: 'pribadi',
@@ -191,14 +201,16 @@ export default function Posting() {
   const limitReached = !isEditMode && listingCount !== null && listingCount >= listingLimit;
 
   // Kategori yang boleh dipilih, beda-beda tergantung role:
-  //  - Admin (centang kuning) & Premium (centang biru): semua, termasuk Ruko
-  //  - User biasa: pribadi & subsidi saja (Ruko terkunci, dicek juga di server)
-  // Mode edit iklan ruko milik sendiri tetap boleh walau premium sudah habis.
+  //  - Admin (centang kuning) & Premium (centang biru): semua, termasuk
+  //    Ruko & Tanah
+  //  - User biasa: Pribadi saja (Ruko & Tanah terkunci, dicek juga di server)
+  // Mode edit iklan ruko/tanah milik sendiri tetap boleh walau premium habis.
   const typeOptions = userIsAdmin || userIsPremium
-    ? ['pribadi', 'ruko', 'perumahan', 'subsidi']
-    : isEditMode && form.type === 'ruko'
-      ? ['pribadi', 'ruko', 'subsidi']
-      : ['pribadi', 'subsidi'];
+    ? ['pribadi', 'ruko', 'tanah', 'perumahan']
+    : isEditMode && (form.type === 'ruko' || form.type === 'tanah')
+      ? ['pribadi', form.type]
+      : ['pribadi'];
+  const isTanah = form.type === 'tanah';
 
   // Cek limit listing milik user dari Cloudflare D1
   useEffect(() => {
@@ -254,7 +266,8 @@ export default function Posting() {
         }
 
         setForm({
-          type: data.type || 'pribadi',
+          // Kategori Subsidi sudah dihapus: iklan lama diedit sebagai Pribadi.
+          type: data.type === 'subsidi' ? 'pribadi' : data.type || 'pribadi',
           title: data.title || '',
           priceRaw: String(data.price || ''),
           cicilanRaw: data.cicilanPerBulan ? String(data.cicilanPerBulan) : '',
@@ -587,18 +600,25 @@ export default function Posting() {
         return;
       }
 
-      if (!form.luasBangunan || !form.luasTanah) {
-        setError('Luas Bangunan dan Luas Tanah wajib diisi.');
+      // Tanah: luas tanah WAJIB, luas bangunan tidak relevan.
+      if (form.type === 'tanah' ? !form.luasTanah : !form.luasBangunan || !form.luasTanah) {
+        setError(
+          form.type === 'tanah'
+            ? 'Luas Tanah wajib diisi.'
+            : 'Luas Bangunan dan Luas Tanah wajib diisi.'
+        );
         return;
       }
 
-      // Ruko: kamar tidur/mandi opsional (banyak ruko memang tanpa kamar),
-      // tapi judul WAJIB karena jadi alamat URL /ruko/judul-ruko.
-      if (form.type === 'ruko' && !form.title.trim()) {
-        setError('Judul wajib diisi untuk ruko (jadi alamat link /ruko/judul-ruko).');
+      // Ruko & Tanah: kamar tidur/mandi opsional, tapi judul WAJIB karena
+      // jadi alamat URL /ruko/judul-ruko dan /tanah/judul-tanah.
+      if ((form.type === 'ruko' || form.type === 'tanah') && !form.title.trim()) {
+        setError(
+          `Judul wajib diisi untuk ${form.type} (jadi alamat link /${form.type}/judul-${form.type}).`
+        );
         return;
       }
-      if (form.type !== 'ruko' && (!form.bedrooms || !form.bathrooms)) {
+      if (form.type !== 'ruko' && form.type !== 'tanah' && (!form.bedrooms || !form.bathrooms)) {
         setError('Kamar Tidur dan Kamar Mandi wajib diisi.');
         return;
       }
@@ -738,36 +758,41 @@ export default function Posting() {
 
         // Spesifikasi (Sesuai dengan SPEC_ROWS di Listing.jsx)
         luasTanah: isMultiType ? cheapestType?.luasTanah ?? null : form.luasTanah ? Number(form.luasTanah) : null,
-        luasBangunan: isMultiType
-          ? cheapestType?.luasBangunan ?? null
-          : form.luasBangunan
-            ? Number(form.luasBangunan)
-            : null,
+        luasBangunan:
+          form.type === 'tanah'
+            ? null
+            : isMultiType
+              ? cheapestType?.luasBangunan ?? null
+              : form.luasBangunan
+                ? Number(form.luasBangunan)
+                : null,
         unitTersedia: form.type === 'perumahan' && form.unitTersedia ? Number(form.unitTersedia) : null,
-        bedrooms: isMultiType ? cheapestType?.bedrooms ?? null : totalRooms(form.bedrooms, form.bedroomsExtra),
+        bedrooms: form.type === 'tanah' ? null : isMultiType ? cheapestType?.bedrooms ?? null : totalRooms(form.bedrooms, form.bedroomsExtra),
         bedroomsExtra: isMultiType ? cheapestType?.bedroomsExtra ?? 0 : extraRooms(form.bedroomsExtra),
-        bathrooms: isMultiType ? cheapestType?.bathrooms ?? null : totalRooms(form.bathrooms, form.bathroomsExtra),
+        bathrooms: form.type === 'tanah' ? null : isMultiType ? cheapestType?.bathrooms ?? null : totalRooms(form.bathrooms, form.bathroomsExtra),
         bathroomsExtra: isMultiType ? cheapestType?.bathroomsExtra ?? 0 : extraRooms(form.bathroomsExtra),
         electricity: isMultiType ? cheapestType?.electricity ?? null : form.electricity || null,
         air: form.air || null,
         sertifikat: form.sertifikat || null,
         lebarMuka: form.lebarMuka !== '' && Number.isFinite(Number(form.lebarMuka)) ? Number(form.lebarMuka) : null,
-        tahunBangun: form.tahunBangun !== '' && Number.isFinite(Number(form.tahunBangun)) ? Math.round(Number(form.tahunBangun)) : null,
+        tahunBangun: form.type === 'tanah' ? null : form.tahunBangun !== '' && Number.isFinite(Number(form.tahunBangun)) ? Math.round(Number(form.tahunBangun)) : null,
 
         // Tipe unit (array, khusus kategori Perumahan)
         unitTypes: isMultiType ? cleanUnitTypes : undefined,
 
         // Material Bangunan (opsional)
-        materialPondasi: form.materialPondasi || null,
-        materialDinding: form.materialDinding || null,
-        materialAtap: form.materialAtap || null,
-        materialKusen: form.materialKusen || null,
-        materialLantai: form.materialLantai || null,
-        materialKloset: form.materialKloset || null,
+        materialPondasi: form.type === 'tanah' ? null : form.materialPondasi || null,
+        materialDinding: form.type === 'tanah' ? null : form.materialDinding || null,
+        materialAtap: form.type === 'tanah' ? null : form.materialAtap || null,
+        materialKusen: form.type === 'tanah' ? null : form.materialKusen || null,
+        materialLantai: form.type === 'tanah' ? null : form.materialLantai || null,
+        materialKloset: form.type === 'tanah' ? null : form.materialKloset || null,
 
         // Detail Tambahan
         videoUrl: form.videoUrl ? form.videoUrl.trim() : null,
-        overview: cleanOverview(form.overview),
+        overview: cleanOverview(form.overview).filter(
+          (k) => form.type !== 'tanah' || TANAH_OVERVIEW_KEYS.has(k)
+        ),
         description: form.description || '',
         phone: form.whatsapp || '',
         seller_phone: form.whatsapp || '',
@@ -790,10 +815,10 @@ export default function Posting() {
       // URL final: /id/id plus slug dari judul (kalau ada judulnya) biar
       // linknya sekalian SEO-friendly dari awal.
       const titleSlugForUrl = slugifyTitle(payload.title);
-      // Ruko: URL tanpa ID, pakai slug unik dari server (terkunci,
+      // Ruko & Tanah: URL tanpa ID, pakai slug unik dari server (terkunci,
       // tidak berubah walau judul nanti diedit).
-      const finalUrl = payload.type === 'ruko'
-        ? `/ruko/${saveResult?.slug || titleSlugForUrl}`
+      const finalUrl = payload.type === 'ruko' || payload.type === 'tanah'
+        ? `/${payload.type}/${saveResult?.slug || titleSlugForUrl}`
         : titleSlugForUrl
           ? `/id/${payload.id}/${titleSlugForUrl}`
           : `/id/${payload.id}`;
@@ -856,7 +881,7 @@ export default function Posting() {
             <li>✅ Dapat ceklis biru</li>
             <li>✅ Profil bisa dibuka publik</li>
             <li>✅ Klaim Wilayah listing (tidak ada 2 agent di lokasi sama)</li>
-            <li>✅ Buka fitur Perumahan &amp; Subsidi</li>
+            <li>✅ Buka fitur Perumahan, Ruko &amp; Tanah</li>
             <li>✅ Gratis kartu nama resmi dari Rauma ID</li>
             <li>✅ Gratis posting 1x promo Video rumah di akun TT/IG/FB/YT Rauma.id</li>
           </ul>
@@ -909,7 +934,7 @@ export default function Posting() {
 
         <div>
           <label className="mb-2 block text-sm font-semibold text-ink">
-            Foto Rumah <span className="font-normal text-ink/40">(maks. {MAX_PHOTOS}, pilih beberapa sekaligus)</span>
+            {isTanah ? 'Foto Tanah' : 'Foto Rumah'} <span className="font-normal text-ink/40">(maks. {MAX_PHOTOS}, pilih beberapa sekaligus)</span>
           </label>
           {totalPhotoCount() < MAX_PHOTOS && (
             <label className="flex h-28 w-28 cursor-pointer items-center justify-center rounded-xl bg-ink/70 text-3xl text-white hover:bg-ink/80">
@@ -1006,12 +1031,19 @@ export default function Posting() {
           </div>
         )}
 
-        <Field label="Judul Listing" info="Opsional. Kalau dikosongin, judul dibuat otomatis dari Tipe + Lokasi.">
+        <Field
+          label="Judul Listing"
+          info={
+            isTanah || form.type === 'ruko'
+              ? `Wajib. Judul ini jadi alamat link /${form.type}/judul-${form.type}.`
+              : 'Opsional. Kalau dikosongin, judul dibuat otomatis dari Tipe + Lokasi.'
+          }
+        >
           <input
             type="text"
             value={form.title}
             onChange={(e) => update('title', e.target.value)}
-            placeholder="Contoh: Dijual rumah murah dan cantik di Bandung"
+            placeholder={isTanah ? 'Contoh: Tanah kavling siap bangun di Antapani' : 'Contoh: Dijual rumah murah dan cantik di Bandung'}
             maxLength={120}
             className="w-full rounded-xl border border-line bg-white px-4 py-3 text-ink placeholder:text-ink/40 outline-none focus:border-forest"
           />
@@ -1210,7 +1242,7 @@ export default function Posting() {
         )}
 
         {!isMultiType && (
-          <div className="grid grid-cols-2 gap-4">
+          <div className={isTanah ? '' : 'grid grid-cols-2 gap-4'}>
             <Field label="Luas Tanah (m²)">
               <input
                 type="number"
@@ -1220,19 +1252,21 @@ export default function Posting() {
                 className="input"
               />
             </Field>
-            <Field label="Luas Bangunan (m²)">
-              <input
-                type="number"
-                value={form.luasBangunan}
-                onChange={(e) => update('luasBangunan', e.target.value)}
-                placeholder="Masukkan luas bangunan"
-                className="input"
-              />
-            </Field>
+            {!isTanah && (
+              <Field label="Luas Bangunan (m²)">
+                <input
+                  type="number"
+                  value={form.luasBangunan}
+                  onChange={(e) => update('luasBangunan', e.target.value)}
+                  placeholder="Masukkan luas bangunan"
+                  className="input"
+                />
+              </Field>
+            )}
           </div>
         )}
 
-        {!isMultiType && (
+        {!isMultiType && !isTanah && (
           <div>
             <div className="grid grid-cols-2 gap-4">
               <Field label="Kamar Tidur">
@@ -1290,8 +1324,8 @@ export default function Posting() {
         </Field>
 
         {/* Satu nilai per iklan (juga untuk iklan multi-tipe). Tampil di Overview. */}
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Lebar Muka">
+        <div className={isTanah ? '' : 'grid grid-cols-2 gap-4'}>
+          <Field label="Lebar Muka (m)">
             <input
               type="number"
               min="0"
@@ -1302,6 +1336,7 @@ export default function Posting() {
               className="input"
             />
           </Field>
+          {!isTanah && (
           <Field label="Bangunan Tahun">
             <input
               type="number"
@@ -1313,6 +1348,7 @@ export default function Posting() {
               className="input"
             />
           </Field>
+          )}
         </div>
 
         {form.type === 'perumahan' && (
@@ -1360,7 +1396,20 @@ export default function Posting() {
           </button>
           {overviewOpen && (
             <div className="space-y-5 border-t border-line px-4 py-4">
-              {OVERVIEW_SECTIONS.map((section) =>
+              {OVERVIEW_SECTIONS.map((section) => {
+                // Tanah: hanya section/item yang relevan (tanpa lantai,
+                // carport, furnished, garasi, balkon, smart home).
+                const groups = section.groups
+                  ? section.groups
+                      .map((g) => ({ ...g, items: g.items.filter((i) => !isTanah || TANAH_OVERVIEW_KEYS.has(i.key)) }))
+                      .filter((g) => g.items.length > 0)
+                  : null;
+                const items = section.items
+                  ? section.items.filter((i) => !isTanah || TANAH_OVERVIEW_KEYS.has(i.key))
+                  : null;
+                if (isTanah && !(groups?.length || items?.length)) return null;
+                section = { ...section, groups, items };
+                return (
                 section.groups ? (
                   <div key={section.title}>
                     <p className="text-xs font-semibold uppercase tracking-wide text-ink/50">{section.title}</p>
@@ -1427,11 +1476,13 @@ export default function Posting() {
                   </div>
                 </div>
                 )
-              )}
+                );
+              })}
             </div>
           )}
         </div>
 
+        {!isTanah && (
         <div className="rounded-xl border border-line bg-white">
           <button
             type="button"
@@ -1463,12 +1514,21 @@ export default function Posting() {
           )}
         </div>
 
-        <Field label="Deskripsi" info="Jelaskan mengapa orang harus membeli rumahmu, tambahkan bonus jika ada, tipe pembayaran, dan lain-lain">
+        )}
+
+        <Field
+          label="Deskripsi"
+          info={
+            isTanah
+              ? 'Jelaskan kondisi tanah, akses jalan, peruntukan, dan keunggulan lokasinya.'
+              : 'Jelaskan mengapa orang harus membeli rumahmu, tambahkan bonus jika ada, tipe pembayaran, dan lain-lain'
+          }
+        >
           <textarea
             rows={4}
             value={form.description}
             onChange={(e) => update('description', e.target.value)}
-            placeholder="Masukkan keunggulan rumahmu..."
+            placeholder={isTanah ? 'Masukkan keunggulan tanahmu...' : 'Masukkan keunggulan rumahmu...'}
             className="input"
           />
         </Field>

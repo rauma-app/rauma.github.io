@@ -179,17 +179,25 @@ export const d1Api = {
   // Sengaja gak "throw" kalau gagal -- fitur ini cuma pelengkap, gak
   // boleh sampai bikin halaman iklan gagal tampil gara-gara ini error.
 
-  // Detail ruko lewat slug judul (/ruko/:slug), tanpa ID di URL.
-  async getRukoBySlug(slug) {
+  // Detail ruko/tanah lewat slug judul (/ruko/:slug, /tanah/:slug), tanpa ID.
+  async getListingBySlug(type, slug) {
     try {
-      const res = await fetch(`${API_BASE_URL}/ruko/${encodeURIComponent(slug)}`);
+      const res = await fetch(`${API_BASE_URL}/${type}/${encodeURIComponent(slug)}`);
       if (!res.ok) return null;
       const data = await res.json();
       return normalizeListing(data);
     } catch (err) {
-      console.error('Error d1Api.getRukoBySlug:', err);
+      console.error('Error d1Api.getListingBySlug:', err);
       return null;
     }
+  },
+
+  async getRukoBySlug(slug) {
+    return this.getListingBySlug('ruko', slug);
+  },
+
+  async getTanahBySlug(slug) {
+    return this.getListingBySlug('tanah', slug);
   },
 
   async recordListingView(listingId) {

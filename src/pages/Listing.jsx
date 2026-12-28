@@ -84,7 +84,7 @@ function SpecCard({ Icon, label, value }) {
   );
 }
 
-export default function Listing() {
+export default function Listing({ slugType = 'ruko' }) {
   const { id, slug } = useParams();
   const navigate = useNavigate();
   const [listing, setListing] = useState(null);
@@ -122,8 +122,8 @@ export default function Listing() {
     // iklan lain cuma scroll ke atas dan tetap di iklan yang sama.
     if (loading) return;
     const titleSlug = slugifyTitle(listing.title);
-    const canonical = listing.type === 'ruko'
-      ? `/ruko/${listing.slug || titleSlug}`
+    const canonical = listing.type === 'ruko' || listing.type === 'tanah'
+      ? `/${listing.type}/${listing.slug || titleSlug}`
       : titleSlug ? `/id/${listing.id}/${titleSlug}` : `/id/${listing.id}`;
     if (slug) {
       if (String(listing.slug || titleSlug) !== String(slug)) return;
@@ -151,7 +151,7 @@ export default function Listing() {
       setSelectedTypeIndex(0);
       setDescExpanded(false);
       try {
-        const data = slug ? await d1Api.getRukoBySlug(slug) : await d1Api.getListingById(id);
+        const data = slug ? await d1Api.getListingBySlug(slugType, slug) : await d1Api.getListingById(id);
         if (cancelled) return; // request ini sudah basi, abaikan hasilnya
         if (data) {
           // Parse gambar dengan aman
@@ -310,7 +310,7 @@ export default function Listing() {
     activeSpec.electricity,
     normalizeAir(listing.air),
     lebarMukaNum > 0 ? `Lebar Muka ${String(lebarMukaNum).replace('.', ',')}` : null,
-    tahunNum > 0 ? `Bangunan ${tahunNum}` : null,
+    listing.type !== 'tanah' && tahunNum > 0 ? `Bangunan ${tahunNum}` : null,
     ...overviewKeys.map((key) => overviewLabel(key)),
   ].filter(Boolean);
   // Foto khusus tipe yang lagi dipilih (kalau diisi penjual). Kalau tipe
@@ -345,7 +345,7 @@ export default function Listing() {
   const waNumber = (listing.whatsapp || '').replace(/[^0-9]/g, '');
   const waLink = waNumber
     ? `https://wa.me/${waNumber.startsWith('0') ? '62' + waNumber.slice(1) : waNumber}?text=${encodeURIComponent(
-        `Halo, saya tertarik dengan ${listing.type === 'ruko' ? 'ruko' : 'rumah'} di ${listing.kecamatan ? listing.kecamatan + ' - ' : ''}${listing.kabupaten}${
+        `Halo, saya tertarik dengan ${listing.type === 'ruko' ? 'ruko' : listing.type === 'tanah' ? 'tanah' : 'rumah'} di ${listing.kecamatan ? listing.kecamatan + ' - ' : ''}${listing.kabupaten}${
           activeType?.name ? ` (${activeType.name})` : ''
         } (${formattedPriceWA}).\n\n${listingUrl}`
       )}`
@@ -383,7 +383,7 @@ export default function Listing() {
     ? `${listing.perumahanName} - hunian di ${lokasiText} mulai ${formattedPriceShort}.${
         daftarTipe ? ` Tersedia tipe ${daftarTipe}.` : ''
       } Lihat detail lengkap & hubungi penjual di Rauma.`
-    : `${listing.title ? `${listing.title}. ` : ''}${listing.type === 'ruko' ? 'Ruko' : 'Rumah'} dijual di ${lokasiText} harga ${formattedPriceFull}. Lihat detail & hubungi penjual di Rauma.`;
+    : `${listing.title ? `${listing.title}. ` : ''}${listing.type === 'ruko' ? 'Ruko' : listing.type === 'tanah' ? 'Tanah' : 'Rumah'} dijual di ${lokasiText} harga ${formattedPriceFull}. Lihat detail & hubungi penjual di Rauma.`;
 
   const adminList = Array.isArray(ADMIN_UIDS) ? ADMIN_UIDS : [];
   const isOwnerAdmin = adminList.includes(listing.ownerUid);
@@ -391,8 +391,8 @@ export default function Listing() {
   const isOwnerVerified = isOwnerAdmin || isOwnerPremium;
 
   const titleSlug = slugifyTitle(listing.title);
-  const canonicalPath = listing.type === 'ruko'
-    ? `/ruko/${listing.slug || titleSlug}`
+  const canonicalPath = listing.type === 'ruko' || listing.type === 'tanah'
+    ? `/${listing.type}/${listing.slug || titleSlug}`
     : titleSlug ? `/id/${listing.id}/${titleSlug}` : `/id/${listing.id}`;
 
   return (
@@ -489,13 +489,20 @@ export default function Listing() {
           {activeSpec.luasTanah && (
             <SpecCard Icon={FaVectorSquare} label="Luas Tanah" value={`${activeSpec.luasTanah}m²`} />
           )}
-          {activeSpec.luasBangunan && (
+          {listing.type === 'tanah' && activeSpec.price && activeSpec.luasTanah && (
+            <SpecCard
+              Icon={FaRulerCombined}
+              label="Harga per m²"
+              value={formatRupiah(Math.round(activeSpec.price / activeSpec.luasTanah))}
+            />
+          )}
+          {listing.type !== 'tanah' && activeSpec.luasBangunan && (
             <SpecCard Icon={FaRulerCombined} label="Luas Bangunan" value={`${activeSpec.luasBangunan}m²`} />
           )}
-          {activeSpec.bedrooms && (
+          {listing.type !== 'tanah' && activeSpec.bedrooms && (
             <SpecCard Icon={FaBed} label="Kamar Tidur" value={formatRooms(activeSpec.bedrooms, activeSpec.bedroomsExtra)} />
           )}
-          {activeSpec.bathrooms && (
+          {listing.type !== 'tanah' && activeSpec.bathrooms && (
             <SpecCard Icon={FaBath} label="Kamar Mandi" value={formatRooms(activeSpec.bathrooms, activeSpec.bathroomsExtra)} />
           )}
           {SPEC_ROWS.filter((row) => listing[row.key]).map((row) => (
@@ -548,7 +555,7 @@ export default function Listing() {
       )}
 
       {/* Material Bangunan (opsional, hanya tampil kalau ada isinya) */}
-      {MATERIAL_ROWS.some((row) => listing[row.key]) && (
+      {listing.type !== 'tanah' && MATERIAL_ROWS.some((row) => listing[row.key]) && (
         <section className="mt-4">
           <div className="rounded-2xl border border-line bg-white">
             <button
@@ -677,7 +684,7 @@ export default function Listing() {
       {related.length > 0 && ListingCard && (
         <section className="mt-8">
           <h2 className="text-xl font-semibold text-navy mb-3">
-            Rumah Lain di {listing.kabupaten}
+            {listing.type === 'tanah' ? 'Tanah' : listing.type === 'ruko' ? 'Ruko' : 'Rumah'} Lain di {listing.kabupaten}
           </h2>
           <div className="grid grid-cols-2 gap-4">
             {related.map((l) => (

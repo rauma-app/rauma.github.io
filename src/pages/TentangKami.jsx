@@ -23,15 +23,14 @@ export default function TentangKami() {
         <p>
           Lewat Rauma, penjual perorangan maupun pengembang perumahan bisa memasang
           iklan rumahnya secara gratis, sementara pencari rumah bisa menjelajahi
-          berbagai pilihan hunian — mulai dari rumah pribadi, rumah subsidi, rumah
-          ruko, hingga listing dari perumahan resmi — semua dalam satu tempat.
+          berbagai pilihan hunian — mulai dari rumah pribadi, tanah, ruko, hingga listing dari perumahan resmi — semua dalam satu tempat.
         </p>
 
         <div>
           <h2 className="font-display text-lg font-semibold text-navy">Yang Kami Tawarkan</h2>
           <ul className="mt-3 space-y-2">
             <li>🏠 Pasang iklan rumah gratis, tanpa biaya tersembunyi</li>
-            <li>💰 Kategori khusus rumah dibawah 1M, rumah premium, dan subsidi</li>
+            <li>💰 Kategori khusus rumah dibawah 1M, rumah premium, dan tanah</li>
             <li>🏪 Listing ruko untuk usaha dan investasi</li>
             <li>📊 Simulasi tabungan untuk membantu rencana pembelian rumah</li>
           </ul>

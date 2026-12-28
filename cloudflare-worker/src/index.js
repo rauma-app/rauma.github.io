@@ -345,7 +345,7 @@ function parseAiFallbackIntent(query) {
   if (/\bshm\b/.test(t)) it.sertifikat.push("SHM");
   if (/\bhgb\b/.test(t)) it.sertifikat.push("HGB");
   if (/\bruko\b/.test(t)) it.jenis = "ruko";
-  else if (/\btanah\b/.test(t) && !/\brumah\b/.test(t)) it.jenis = "tanah";
+  else if (/\b(kavling|lahan)\b/.test(t) || (/\btanah\b/.test(t) && !/\brumah\b/.test(t))) it.jenis = "tanah";
   else if (/\bperumahan\b|\bcluster baru\b/.test(t)) it.jenis = "perumahan";
   else if (/rumah pribadi|second|bekas/.test(t)) it.jenis = "pribadi";
   if (/\bkos(t)?\b|kontrakan/.test(t)) it.tujuan = "kos";
@@ -437,9 +437,8 @@ function aiOverviewSatisfied(overview, key) {
 function aiJenisLabel(listing) {
   const type = aiNormText(listing.type);
   if (type === "perumahan") return "Perumahan";
-  if (type === "subsidi") return "Subsidi";
   if (type === "ruko") return "Ruko";
-  if (aiNormText(listing.category).includes("tanah")) return "Tanah";
+  if (type === "tanah" || aiNormText(listing.category).includes("tanah")) return "Tanah";
   return "Pribadi";
 }
 
@@ -457,14 +456,15 @@ function scoreAiListing(listing, it, level = 0) {
 
   {
     const type = aiNormText(listing.type);
-    // Ruko tidak ikut pencarian umum; hanya muncul kalau memang dicari.
+    // Ruko & tanah tidak ikut pencarian umum; hanya muncul kalau dicari.
     if (type === "ruko" && it.jenis !== "ruko") return null;
+    if (type === "tanah" && it.jenis !== "tanah") return null;
     if (it.jenis) {
       const cocok =
         (it.jenis === "pribadi" && (type === "pribadi" || type === "")) ||
         (it.jenis === "perumahan" && type === "perumahan") ||
         (it.jenis === "ruko" && type === "ruko") ||
-        (it.jenis === "tanah" && aiNormText(listing.category).includes("tanah"));
+        (it.jenis === "tanah" && (type === "tanah" || aiNormText(listing.category).includes("tanah")));
       if (!cocok && level < 4) return null;
       if (cocok) skor += 5;
     }
@@ -608,6 +608,7 @@ async function extractAiIntentGemini(env, query, intentSebelumnya) {
     "kabupaten hanya salah satu: kota bandung, kabupaten bandung, bandung barat, cimahi, sumedang, bogor, bandung.",
     "kecamatan huruf kecil, ejaan baku (buahbatu, ujung berung, bojongsoang). Alias: kbp=kecamatan padalarang kabupaten bandung barat; bubat/buah batu=kecamatan buahbatu; kbb=bandung barat; sarijadi=kecamatan sukasari kota bandung. Nama kawasan/kelurahan yang bukan kecamatan: isi kecamatan induknya bila tahu, dan masukkan nama kawasannya ke kataKunci.",
     "Luas tanah/bangunan ‘kurang lebih/sekitar X’: isi luasTanahMin/luasBangunanMin sebesar 85% dari X. Angka luas tanpa satuan setelah kata luas = m2.",
+    "jenis hanya diisi bila pembeli menyebut jenisnya: tanah/kavling/lahan (tanpa rumah) = tanah, ruko = ruko, perumahan/cluster baru = perumahan, rumah pribadi/second = pribadi. Query rumah biasa: jenis null.",
     `overviewWajib/overviewDiinginkan hanya dari kunci ini: ${overviewKeys}.`,
     "Kriteria tegas (bisa KPR, akses 2 mobil, hook, siap huni) masuk overviewWajib; kriteria lunak (dekat sekolah/tol/rs, bebas banjir) masuk overviewDiinginkan.",
     intentSebelumnya
@@ -745,7 +746,7 @@ export default {
     const path = url.pathname;
     const method = request.method;
 
-    // --- Ruko: slug judul unik & terkunci (URL /ruko/:slug tanpa ID) ---
+    // --- Ruko & Tanah: slug judul unik & terkunci (URL tanpa ID) ---
     function slugifyTitleText(title) {
       return String(title || "").toLowerCase().trim()
         .replace(/[^a-z0-9\s-]/g, "").replace(/\s+/g, "-")
@@ -767,11 +768,11 @@ export default {
         return Boolean(row);
       } catch { return false; }
     }
-    async function uniqueRukoSlug(title, excludeId) {
-      const base = slugifyTitleText(title) || "ruko";
+    async function uniqueSlug(type, title, excludeId) {
+      const base = slugifyTitleText(title) || type;
       const { results } = await env.DB.prepare(
-        "SELECT slug FROM listings WHERE type = 'ruko' AND slug IS NOT NULL AND CAST(id AS TEXT) != ?"
-      ).bind(String(excludeId || "")).all();
+        "SELECT slug FROM listings WHERE type = ? AND slug IS NOT NULL AND CAST(id AS TEXT) != ?"
+      ).bind(type, String(excludeId || "")).all();
       const taken = new Set((results || []).map((r) => r.slug));
       if (!taken.has(base)) return base;
       for (let n = 2; ; n++) if (!taken.has(`${base}-${n}`)) return `${base}-${n}`;
@@ -913,8 +914,11 @@ export default {
 
     const idMatch = path.match(/^\/id\/([^/]+)(?:\/.*)?$/);
     const rukoMatch = path.match(/^\/ruko\/([^/]+)\/?$/);
+    const tanahMatch = path.match(/^\/tanah\/([^/]+)\/?$/);
+    const slugMatch = rukoMatch || tanahMatch;
+    const slugType = rukoMatch ? "ruko" : tanahMatch ? "tanah" : null;
 
-    if (idMatch || rukoMatch) {
+    if (idMatch || slugMatch) {
       const userAgent = request.headers.get("User-Agent") || "";
       const isBot = BOT_UA_PATTERN.test(userAgent);
 
@@ -936,13 +940,13 @@ export default {
 
       try {
         await ensureSlugColumn();
-        const listing = rukoMatch
+        const listing = slugMatch
           ? await env.DB.prepare(
               `SELECT listings.*, user_profiles.username AS ownerUsername
                FROM listings
                LEFT JOIN user_profiles ON user_profiles.uid = listings.ownerUid
-               WHERE listings.type = 'ruko' AND listings.slug = ?`
-            ).bind(decodeURIComponent(rukoMatch[1])).first()
+               WHERE listings.type = ? AND listings.slug = ?`
+            ).bind(slugType, decodeURIComponent(slugMatch[1])).first()
           : await env.DB.prepare(
               `SELECT listings.*, user_profiles.username AS ownerUsername
                FROM listings
@@ -987,7 +991,7 @@ export default {
           seoDescription = `${listing.perumahanName} - hunian di ${lokasiText} mulai ${priceShort}. Lihat detail lengkap & hubungi penjual di Rauma.`;
         } else if (listing.title) {
           seoTitle = `${listing.title} - ${priceShort}`;
-          seoDescription = `${listing.title}. ${listing.type === "ruko" ? "Ruko" : "Rumah"} dijual di ${lokasiText} harga ${priceShort}. Lihat detail & hubungi penjual di Rauma.`;
+          seoDescription = `${listing.title}. ${listing.type === "ruko" ? "Ruko" : listing.type === "tanah" ? "Tanah" : "Rumah"} dijual di ${lokasiText} harga ${priceShort}. Lihat detail & hubungi penjual di Rauma.`;
         } else {
           seoTitle = `Rumah Dijual di ${lokasiText} - ${priceShort}`;
           seoDescription = `Rumah dijual di ${lokasiText} harga ${priceShort}. Lihat detail & hubungi penjual di Rauma.`;
@@ -1008,7 +1012,9 @@ export default {
         } catch {
           image = null;
         }
-        const canonicalUrl = `https://rauma.id${path}`;
+        const canonicalUrl = slugMatch && listing.slug
+          ? `https://rauma.id/${slugType}/${listing.slug}`
+          : `https://rauma.id${path}`;
 
         function esc(str) {
           return String(str)
@@ -1203,13 +1209,14 @@ export default {
         ).all();
 
         const urlEntries = (rows.results || []).map((row) => {
-          const loc = row.type === "ruko" && row.slug
-            ? `https://rauma.id/ruko/${row.slug}`
+          const loc = (row.type === "ruko" || row.type === "tanah") && row.slug
+            ? `https://rauma.id/${row.type}/${row.slug}`
             : `https://rauma.id/id/${row.id}`;
           const lastmod = row.created_at ? String(row.created_at).slice(0, 10) : "";
           return `  <url><loc>${loc}</loc>${lastmod ? `<lastmod>${lastmod}</lastmod>` : ""}<priority>0.6</priority></url>`;
         });
 
+        urlEntries.unshift(`  <url><loc>https://rauma.id/tanah</loc><priority>0.7</priority></url>`);
         urlEntries.unshift(`  <url><loc>https://rauma.id/ruko</loc><priority>0.7</priority></url>`);
         const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urlEntries.join("\n")}\n</urlset>`;
 
@@ -1791,7 +1798,7 @@ export default {
       // =============================================================
       // 2. ENDPOINT DATABASE D1 (/api/listings)
       // =============================================================
-      if (path.startsWith("/api/listings") || path.startsWith("/api/ruko/")) {
+      if (path.startsWith("/api/listings") || path.startsWith("/api/ruko/") || path.startsWith("/api/tanah/")) {
         const pathParts = path.split("/").filter(Boolean);
 
         // GET /api/listings/locations?type=pribadi -- publik. Daftar kota/kabupaten
@@ -1905,7 +1912,12 @@ export default {
           const binds = [id, kab, kab];
           if (hasPrice) binds.push(basePrice);
 
-          const typeCond = base.type === "ruko" ? "type = 'ruko'" : "(type IS NULL OR type != 'ruko')";
+          // Related hanya sejenis untuk ruko/tanah; kategori lain tidak
+          // dicampuri ruko/tanah.
+          const typeCond =
+            base.type === "ruko" || base.type === "tanah"
+              ? `type = '${base.type}'`
+              : "(type IS NULL OR type NOT IN ('ruko', 'tanah'))";
           const { results } = await env.DB.prepare(
             `SELECT * FROM listings
              WHERE status = 'approved'
@@ -1938,16 +1950,25 @@ export default {
           });
         }
 
-        // GET /api/ruko/:slug -- publik, detail ruko tanpa ID di URL.
-        if (pathParts.length === 3 && pathParts[1] === "ruko" && method === "GET") {
+        // GET /api/ruko/:slug & /api/tanah/:slug -- publik, detail tanpa ID.
+        if (
+          pathParts.length === 3 &&
+          (pathParts[1] === "ruko" || pathParts[1] === "tanah") &&
+          method === "GET"
+        ) {
           await ensureSlugColumn();
           const result = await env.DB.prepare(
             `SELECT listings.*, user_profiles.username AS ownerUsername
              FROM listings
              LEFT JOIN user_profiles ON user_profiles.uid = listings.ownerUid
-             WHERE listings.type = 'ruko' AND listings.slug = ?`
-          ).bind(decodeURIComponent(pathParts[2])).first();
-          if (!result) return json({ error: "Ruko tidak ditemukan" }, 404);
+             WHERE listings.type = ? AND listings.slug = ?`
+          ).bind(pathParts[1], decodeURIComponent(pathParts[2])).first();
+          if (!result) {
+            return json(
+              { error: pathParts[1] === "tanah" ? "Tanah tidak ditemukan" : "Ruko tidak ditemukan" },
+              404
+            );
+          }
           return json(result);
         }
 
@@ -2170,7 +2191,7 @@ export default {
             conditions.push("price <= ?");
             params.push(Number(maxPrice));
           }
-          // Jenis iklan yang dikecualikan (mis. subsidi, jual_cepat). Iklan tanpa jenis tetap ikut.
+          // Jenis iklan yang dikecualikan (mis. ruko, tanah). Iklan tanpa jenis tetap ikut.
           const excludeTypes = (url.searchParams.get("excludeTypes") || "")
             .split(",")
             .map((t) => t.trim())
@@ -2246,20 +2267,33 @@ export default {
             return forbidden("Bukan pemilik iklan ini");
           }
 
-          // Ruko terkunci: hanya admin (centang kuning) & premium (centang
-          // biru) yang bisa posting. Pemilik ruko lama tetap boleh edit
-          // miliknya walau premium sudah habis.
-          let rukoSlug = null;
-          if (body.type === "ruko") {
+          // Kategori Subsidi sudah dihapus (diganti Tanah).
+          if (body.type === "subsidi") {
+            return json({ error: "Kategori Subsidi sudah tidak tersedia" }, 400);
+          }
+
+          // Ruko & Tanah terkunci: hanya admin (centang kuning) & premium
+          // (centang biru) yang bisa posting/mengubah jadi kategori itu.
+          // Pemilik lama tetap boleh edit miliknya walau premium habis.
+          let listingSlug = null;
+          if (body.type === "ruko" || body.type === "tanah") {
             if (!String(body.title || "").trim()) {
-              return json({ error: "Judul wajib diisi untuk ruko" }, 400);
+              return json({ error: `Judul wajib diisi untuk ${body.type}` }, 400);
             }
-            const editingOwnRuko = existing && existing.type === "ruko" && existing.ownerUid === authed.uid;
-            if (!admin && !editingOwnRuko && !(await isPremiumUid(authed.uid))) {
-              return forbidden("Kategori Ruko hanya untuk akun Premium dan Admin");
+            if (body.type === "tanah" && !(Number(body.luasTanah) > 0)) {
+              return json({ error: "Luas tanah wajib diisi untuk tanah" }, 400);
+            }
+            const editingOwn =
+              existing && existing.type === body.type && existing.ownerUid === authed.uid;
+            if (!admin && !editingOwn && !(await isPremiumUid(authed.uid))) {
+              return forbidden(
+                `Kategori ${body.type === "tanah" ? "Tanah" : "Ruko"} hanya untuk akun Premium dan Admin`
+              );
             }
             // Slug terkunci: edit judul tidak mengubah alamat link.
-            rukoSlug = existing?.slug || (await uniqueRukoSlug(body.title, idToSave));
+            listingSlug =
+              (editingOwn && existing.slug) ||
+              (await uniqueSlug(body.type, body.title, idToSave));
           }
 
           if (!admin && (await tooManyRequests(`post-listing:${authed.uid}`, 20, 3600))) {
@@ -2365,11 +2399,11 @@ export default {
               // Angka tak valid -> NULL; tahun dibulatkan jadi bilangan bulat.
               Number.isFinite(toNumberOrNull(body.lebarMuka)) ? toNumberOrNull(body.lebarMuka) : null,
               Number.isFinite(toNumberOrNull(body.tahunBangun)) ? Math.round(toNumberOrNull(body.tahunBangun)) : null,
-              rukoSlug
+              listingSlug
             )
             .run();
 
-          return json({ success: true, id: idToSave, slug: rukoSlug }, 201);
+          return json({ success: true, id: idToSave, slug: listingSlug }, 201);
         }
       }
 

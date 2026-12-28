@@ -10,7 +10,7 @@ const SECTIONS = [
       { label: 'Cari Rumah', to: '/cari' },
       { label: 'Dibawah 1M', to: '/termurah' },
       { label: 'Rumah Premium', to: '/termahal' },
-      { label: 'Rumah Subsidi', to: '/subsidi' },
+      { label: 'Tanah', to: '/tanah' },
       { label: 'Ruko', to: '/ruko' },
     ],
   },

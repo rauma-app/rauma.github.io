@@ -10,7 +10,7 @@ import Seo from '../components/Seo';
 
 import iconTermurah from '../assets/icons/termurah.svg';
 import iconTermahal from '../assets/icons/termahal.svg';
-import iconSubsidi from '../assets/icons/rumah_subsidi.svg';
+import iconTanah from '../assets/icons/rumah_subsidi.svg';
 import iconCariProperti from '../assets/icons/jual_cepat.svg';
 import iconRuko from '../assets/icons/kpr_syariah.svg';
 import iconKalkulatorKPR from '../assets/icons/nabung.svg';
@@ -18,7 +18,7 @@ import iconKalkulatorKPR from '../assets/icons/nabung.svg';
 const CATEGORY_SHORTCUTS = [
   { icon: iconTermurah, label: 'Dibawah 1M', to: '/termurah' },
   { icon: iconTermahal, label: 'Rumah Premium', to: '/termahal' },
-  { icon: iconSubsidi, label: 'Rumah Subsidi', to: '/subsidi' },
+  { icon: iconTanah, label: 'Tanah', to: '/tanah' },
   { icon: iconCariProperti, label: 'Carikan Properti', to: '/carikan-properti' },
   { icon: iconRuko, label: 'Ruko', to: '/ruko' },
   { icon: iconKalkulatorKPR, label: 'Kalkulator KPR', to: '/kalkulator-kpr' },
@@ -272,7 +272,7 @@ export default function Home() {
       <Seo
         title="Platform Jual Beli Rumah"
         pageTitle="Rauma - Platform jual beli rumah"
-        description="Rauma adalah platform jual beli rumah Yang mudah digunakan — Temukan rumah subsidi, hingga ruko sesuai lokasi dan budget kamu."
+        description="Rauma adalah platform jual beli rumah Yang mudah digunakan — Temukan rumah, tanah, hingga ruko sesuai lokasi dan budget kamu."
         path="/"
       />
       {/* Hero + search bar */}

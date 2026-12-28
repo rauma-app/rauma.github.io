@@ -74,4 +74,13 @@ const lanjutan = mergeAiIntent(intent, parseAiFallbackIntent('yang hook aja'));
 assert.ok(lanjutan.overviewWajib.includes('hook'));
 assert.equal(lanjutan.hargaMax, 2_500_000_000); // kriteria lama dipertahankan
 
+// 7. Tanah: hanya muncul kalau dicari (tanah/kavling/lahan), bukan di umum
+const listingTanah = { ...listingCocok, id: 3, title: 'Tanah Kavling di Antapani', type: 'tanah', category: 'Tanah', bedrooms: null, bathrooms: null };
+assert.equal(scoreAiListing(listingTanah, intent, 0), null);
+const intentTanah = parseAiFallbackIntent('cari tanah kavling di antapani budget 3 M');
+assert.equal(intentTanah.jenis, 'tanah');
+assert.ok(scoreAiListing(listingTanah, intentTanah, 0));
+assert.equal(parseAiFallbackIntent('lahan kosong di antapani').jenis, 'tanah');
+assert.equal(rankAiListings([listingTanah], intentTanah).results[0].listing.jenisLabel, 'Tanah');
+
 console.log('Semua tes Tanya AI lulus ✔');

@@ -39,11 +39,6 @@ const Tanah = lazy(() => import('./pages/Tanah'));
 const TanahArticle = lazy(() => import('./pages/TanahArticle'));
 
 
-// SpecialCategoryList.jsx pakai named export (bukan default), jadi
-// bungkus tipis biar tetap bisa di-lazy-load dengan cara yang sama.
-const SubsidiList = lazy(() =>
-  import('./pages/SpecialCategoryList').then((m) => ({ default: m.SubsidiList }))
-);
 
 // Nyatet 1 "pageview" tiap kali pindah halaman -- dipakai dashboard
 // statistik Admin buat hitung jumlah pengunjung. Gak render apa-apa,
@@ -104,13 +99,13 @@ export default function App() {
             <Route path="/perumahan/*" element={<Navigate to="/" replace />} />
             <Route path="/termurah" element={<PriceSortedList />} />
             <Route path="/termahal" element={<PriceSortedList />} />
-            <Route path="/subsidi" element={<SubsidiList />} />
+            <Route path="/subsidi" element={<Navigate to="/tanah" replace />} />
             <Route path="/carikan-properti" element={<CariProperti />} />
             <Route path="/cari" element={<Cari />} />
             <Route path="/cari/:slug" element={<Cari />} />
             <Route path="/take-over-kpr" element={<Navigate to="/ruko" replace />} />
             <Route path="/ruko" element={<RukoPage />} />
-            <Route path="/ruko/:slug" element={<Listing />} />
+            <Route path="/ruko/:slug" element={<Listing slugType="ruko" />} />
             <Route path="/kalkulator-kpr" element={<KalkulatorKPR />} />
             <Route path="/tentang-kami" element={<TentangKami />} />
             <Route path="/kebijakan-privasi" element={<KebijakanPrivasi />} />

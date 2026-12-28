@@ -37,10 +37,18 @@ export default function Cari() {
   // Pencarian biasa (parser harga+lokasi) -- dipakai kalau API Tanya AI
   // gagal/tidak tersedia, supaya halaman ini tidak pernah kosong melompong.
   async function runLegacy(reqId) {
+    // Ruko & tanah tidak ikut pencarian umum; hanya muncul kalau memang
+    // disebut di kata pencarian.
+    const q = rawQuery.toLowerCase();
+    const excludeTypes = [
+      ...(/\bruko\b/.test(q) ? [] : ['ruko']),
+      ...(/(tanah|kavling|lahan)/.test(q) ? [] : ['tanah']),
+    ];
     const data = await d1Api.getListings({
       minPrice: parsed.minPrice || undefined,
       maxPrice: parsed.maxPrice || undefined,
       location: parsed.location || undefined,
+      excludeTypes: excludeTypes.length ? excludeTypes : undefined,
     });
     if (reqRef.current !== reqId) return;
     setResults(data);
@@ -59,6 +67,7 @@ export default function Cari() {
         location: parsed.location,
         minPrice: bandMin,
         maxPrice: bandMax,
+        excludeTypes: excludeTypes.length ? excludeTypes : undefined,
       });
       if (reqRef.current === reqId) {
         const sorted = target

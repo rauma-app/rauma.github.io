@@ -11,10 +11,15 @@ export default function ListingCard({ listing, alasan, jenisLabel }) {
   const kabupatenText = listing.kabupaten || listing.location || '';
   const titleSlug = slugifyTitle(listing.title);
   const isRuko = listing.type === 'ruko';
+  const isTanah = listing.type === 'tanah';
+  const hargaPerM2 =
+    isTanah && listing.price && listing.luasTanah
+      ? Math.round(Number(listing.price) / Number(listing.luasTanah))
+      : null;
 
   return (
     <Link
-      to={isRuko ? `/ruko/${listing.slug || titleSlug}` : titleSlug ? `/id/${listing.id}/${titleSlug}` : `/id/${listing.id}`}
+      to={isRuko || isTanah ? `/${listing.type}/${listing.slug || titleSlug}` : titleSlug ? `/id/${listing.id}/${titleSlug}` : `/id/${listing.id}`}
       className="group block overflow-hidden rounded-2xl border border-line bg-paper transition-shadow hover:shadow-lg"
     >
       <div className="relative">
@@ -38,6 +43,9 @@ export default function ListingCard({ listing, alasan, jenisLabel }) {
           {listing.cicilanPerBulan ? (
             <span className="text-xs text-ink/50 sm:text-sm">· {formatMonthlyShort(listing.cicilanPerBulan)}</span>
           ) : null}
+          {hargaPerM2 ? (
+            <span className="text-xs text-ink/50 sm:text-sm">· {formatRupiahShort(hargaPerM2)}/m²</span>
+          ) : null}
         </div>
         <div className="mt-1.5 flex items-center gap-1 text-xs text-ink/60 sm:mt-2 sm:text-sm">
           <span aria-hidden>📍</span>
@@ -52,12 +60,12 @@ export default function ListingCard({ listing, alasan, jenisLabel }) {
             di baris ini (gak ada angka "0" yang nyasar/salah). */}
         {(listing.bedrooms || listing.bathrooms || listing.luasTanah || listing.luasBangunan) && (
           <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-ink/50 sm:mt-2 sm:text-xs">
-            {listing.bedrooms ? (
+            {!isTanah && listing.bedrooms ? (
               <span className="flex items-center gap-1">
                 <FaBed size={11} /> {listing.bedrooms}
               </span>
             ) : null}
-            {listing.bathrooms ? (
+            {!isTanah && listing.bathrooms ? (
               <span className="flex items-center gap-1">
                 <FaBath size={11} /> {listing.bathrooms}
               </span>
@@ -67,7 +75,7 @@ export default function ListingCard({ listing, alasan, jenisLabel }) {
                 <FaArrowsAlt size={11} /> {listing.luasTanah}m²
               </span>
             ) : null}
-            {listing.luasBangunan ? (
+            {!isTanah && listing.luasBangunan ? (
               <span className="flex items-center gap-1">
                 <FaHome size={11} /> {listing.luasBangunan}m²
               </span>

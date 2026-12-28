@@ -9,7 +9,7 @@
 //   - Maksimal 50 iklan aktif (user biasa cuma 2)
 //   - Ceklis biru di sebelah nama
 //   - Halaman profil bisa dibuka publik
-//   - Bisa posting tipe Perumahan, Subsidi, dan Jual Cepat
+//   - Bisa posting tipe Perumahan, Ruko, Tanah, dan Jual Cepat
 // Akun premium TETAP TIDAK bisa membuka halaman Tinjau Iklan (Admin
 // Pending) dan tidak bisa hapus/approve iklan orang lain -- itu cuma admin.
 

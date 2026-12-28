@@ -48,14 +48,3 @@ export function SpecialCategoryList({ type, title, intro, seoDescription, path }
   );
 }
 
-export function SubsidiList() {
-  return (
-    <SpecialCategoryList
-      type="subsidi"
-      title="Rumah Subsidi"
-      intro="Listing rumah subsidi resmi yang dikurasi langsung oleh tim Rauma. Hubungi admin lewat kontak di tiap listing untuk info program subsidi lebih lanjut."
-      seoDescription="Cari rumah subsidi pemerintah harga murah di seluruh Indonesia. Listing rumah subsidi resmi dan terkurasi, cocok untuk KPR subsidi FLPP."
-      path="/subsidi"
-    />
-  );
-}
