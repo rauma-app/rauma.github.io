@@ -440,7 +440,7 @@ export default function Listing({ slugType = 'ruko' }) {
         )}
         <div className="flex flex-wrap items-baseline gap-x-2">
           <p className="text-3xl font-bold text-navy">{formattedPriceShort}</p>
-          {activeSpec.cicilanPerBulan && formatMonthlyShort && (
+          {activeSpec.cicilanPerBulan && formatMonthlyShort && listing.type !== 'ruko' && listing.type !== 'tanah' && (
             <p className="text-sm text-ink/50">
               Mulai {formatMonthlyShort(activeSpec.cicilanPerBulan)}
             </p>

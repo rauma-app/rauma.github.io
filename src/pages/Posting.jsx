@@ -63,7 +63,7 @@ const TYPE_LABELS = {
   tanah: 'Tanah',
 };
 
-const CICILAN_TYPES = ['perumahan', 'ruko', 'tanah'];
+const CICILAN_TYPES = ['perumahan'];
 
 // Overview yang relevan buat tanah (tanpa lantai/carport/furnished/dll).
 const TANAH_OVERVIEW_KEYS = new Set([

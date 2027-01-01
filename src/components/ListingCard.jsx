@@ -40,7 +40,7 @@ export default function ListingCard({ listing, alasan, jenisLabel }) {
           <span className="text-base font-semibold text-navy sm:text-xl">
             {formatRupiahShort(listing.price)}
           </span>
-          {listing.cicilanPerBulan ? (
+          {listing.cicilanPerBulan && !isRuko && !isTanah ? (
             <span className="text-xs text-ink/50 sm:text-sm">· {formatMonthlyShort(listing.cicilanPerBulan)}</span>
           ) : null}
           {hargaPerM2 ? (
