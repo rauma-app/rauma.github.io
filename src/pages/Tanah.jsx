@@ -3,7 +3,6 @@ import { Link } from 'react-router-dom';
 import Seo from '../components/Seo';
 import ListingCard from '../components/ListingCard';
 import { d1Api } from '../lib/d1Api';
-import { POSTS } from '../data/tanahPosts';
 
 function formatDate(dateStr) {
   const d = new Date(dateStr);
@@ -359,38 +358,6 @@ export default function Tanah() {
         </>
       )}
 
-      {/* ---------- Artikel lahan lama ---------- */}
-      <section className="mt-12">
-        <h2 className="font-display text-xl font-semibold text-navy">Lahan Pilihan</h2>
-        <p className="mt-1 text-sm text-ink/60">
-          Lahan dan tanah pilihan untuk investasi -- dari kebun produktif hingga lahan siap kembang.
-        </p>
-        <div className="mt-5 space-y-4">
-          {POSTS.map((post) => (
-            <Link
-              key={post.slug}
-              to={`/tanah/${post.slug}`}
-              className="block rounded-2xl border border-line bg-white p-5 transition hover:border-forest"
-            >
-              <p className="text-xs text-ink/50">{formatDate(post.date)}</p>
-              <h3 className="mt-1 font-display text-lg font-semibold leading-snug text-navy">
-                {post.title}
-              </h3>
-              {post.specs?.length > 0 && (
-                <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                  {post.specs.map((spec) => (
-                    <div key={spec.label} className="rounded-xl bg-cream px-3 py-2.5">
-                      <p className="text-[11px] uppercase tracking-wide text-ink/50">{spec.label}</p>
-                      <p className="mt-0.5 text-sm font-semibold text-navy">{spec.value}</p>
-                    </div>
-                  ))}
-                </div>
-              )}
-              <span className="mt-4 inline-block text-sm font-semibold text-forest">Lihat detail →</span>
-            </Link>
-          ))}
-        </div>
-      </section>
     </div>
   );
 }
