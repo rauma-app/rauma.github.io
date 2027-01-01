@@ -1,351 +1,169 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
 import Seo from '../components/Seo';
 import ListingCard from '../components/ListingCard';
 import { d1Api } from '../lib/d1Api';
 
-function formatDate(dateStr) {
-  const d = new Date(dateStr);
-  return d.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
-}
-
-function formatLuas(v) {
-  return `${Number(v || 0).toLocaleString('id-ID')} m²`;
-}
-
-// Batas atas slider dibulatkan ke atas biar enak digeser:
-// <=1.000 -> kelipatan 100, <=10.000 -> 500, di atasnya -> 1.000.
-function niceCeil(v) {
-  if (!v || v <= 0) return 50000;
-  const step = v <= 1000 ? 100 : v <= 10000 ? 500 : 1000;
-  return Math.max(step, Math.ceil(v / step) * step);
-}
-
-const SERTIFIKAT_FILTERS = ['', 'SHM', 'HGB', 'AJB', 'Lainnya'];
-const AKSES_FILTERS = [
-  { value: '', label: 'Semua akses jalan' },
-  { value: 'jalan_1_mobil', label: 'Lebar jalan 1 mobil' },
-  { value: 'jalan_2_mobil', label: 'Lebar jalan 2 mobil' },
-  { value: 'jalan_3_mobil', label: 'Lebar jalan 3 mobil+' },
+const LUAS = [
+  { label: 'Semua luas', min: 0, max: Infinity },
+  { label: 'Di bawah 500 m²', min: 0, max: 500 },
+  { label: '500 – 1.000 m²', min: 500, max: 1000 },
+  { label: '1.000 – 5.000 m²', min: 1000, max: 5000 },
+  { label: '5.000 m² – 1 hektar', min: 5000, max: 10000 },
+  { label: 'Di atas 1 hektar', min: 10000, max: Infinity },
 ];
-const SORT_OPTIONS = [
-  { value: 'terbaru', label: 'Terbaru' },
-  { value: 'termurah', label: 'Harga termurah' },
-  { value: 'termahal', label: 'Harga termahal' },
-  { value: 'luas_terkecil', label: 'Luas terkecil' },
-  { value: 'luas_terbesar', label: 'Luas terbesar' },
-  { value: 'per_m2', label: 'Harga per m² termurah' },
+const HARGA = [
+  { label: 'Semua harga', min: 0, max: Infinity },
+  { label: 'Di bawah Rp500 juta', min: 0, max: 500_000_000 },
+  { label: 'Rp500 juta – 1 miliar', min: 500_000_000, max: 1_000_000_000 },
+  { label: 'Rp1 – 5 miliar', min: 1_000_000_000, max: 5_000_000_000 },
+  { label: 'Di atas Rp5 miliar', min: 5_000_000_000, max: Infinity },
 ];
+const SERTIFIKAT = [
+  { label: 'Semua surat', value: '' },
+  { label: 'SHM', value: 'SHM' },
+  { label: 'Selain SHM', value: 'Lainnya' },
+];
+const URUT = [
+  { label: 'Paling baru', value: 'terbaru' },
+  { label: 'Paling murah', value: 'termurah' },
+  { label: 'Paling luas', value: 'luas_terbesar' },
+];
+
+function Chips({ judul, options, value, onChange }) {
+  return (
+    <div>
+      <p className="text-base font-semibold text-ink">{judul}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        {options.map((o, i) => {
+          const aktif = value === i;
+          return (
+            <button
+              key={o.label}
+              type="button"
+              onClick={() => onChange(i)}
+              className={`min-h-[48px] rounded-full border px-4 py-2.5 text-base font-medium transition ${
+                aktif
+                  ? 'border-forest bg-forest text-white'
+                  : 'border-line bg-white text-ink hover:border-forest'
+              }`}
+            >
+              {o.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
 
 export default function Tanah() {
   const [listings, setListings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-
-  // Filter
-  const [luasMin, setLuasMin] = useState(0);
-  const [luasMax, setLuasMax] = useState(null); // null = mengikuti batas atas data
-  const [hargaMin, setHargaMin] = useState('');
-  const [hargaMax, setHargaMax] = useState('');
   const [lokasi, setLokasi] = useState('');
-  const [sertifikat, setSertifikat] = useState('');
-  const [akses, setAkses] = useState('');
-  const [negoSaja, setNegoSaja] = useState(false);
-  const [sort, setSort] = useState('terbaru');
+  const [luasIdx, setLuasIdx] = useState(0);
+  const [hargaIdx, setHargaIdx] = useState(0);
+  const [sertIdx, setSertIdx] = useState(0);
+  const [urutIdx, setUrutIdx] = useState(0);
 
   useEffect(() => {
     let cancelled = false;
-    async function load() {
-      setLoading(true);
-      setError('');
-      try {
-        const data = await d1Api.getListings({ type: 'tanah', limit: 100, throwOnError: true });
-        if (!cancelled) setListings(data || []);
-      } catch (err) {
-        console.error('Gagal memuat listing tanah:', err);
-        if (!cancelled) setError(err?.message || 'Koneksi bermasalah');
-      } finally {
-        if (!cancelled) setLoading(false);
-      }
-    }
-    load();
-    return () => {
-      cancelled = true;
-    };
+    d1Api.getListings({ type: 'tanah', limit: 100, throwOnError: true })
+      .then((data) => { if (!cancelled) setListings(data || []); })
+      .catch((err) => { if (!cancelled) setError(err?.message || 'Koneksi bermasalah'); })
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
   }, []);
-
-  // Rentang meteran mengikuti data: 0 sampai luas terbesar (dibulatkan),
-  // minimal 1.000 m² supaya slider tetap masuk akal saat data masih sedikit.
-  const sliderMax = useMemo(() => {
-    const terbesar = listings.reduce((m, l) => Math.max(m, Number(l.luasTanah) || 0), 0);
-    return Math.max(1000, niceCeil(terbesar));
-  }, [listings]);
-  const sliderStep = sliderMax <= 1000 ? 10 : sliderMax <= 10000 ? 50 : 100;
-  const luasMaxEfektif = luasMax === null ? sliderMax : Math.min(luasMax, sliderMax);
 
   const filtered = useMemo(() => {
     const q = lokasi.trim().toLowerCase();
-    const hMin = hargaMin ? Number(hargaMin) : null;
-    const hMax = hargaMax ? Number(hargaMax) : null;
-    const aksesNeed = akses ? Number(akses.match(/jalan_(\d)/)?.[1] || 0) : 0;
-
+    const luas = LUAS[luasIdx];
+    const harga = HARGA[hargaIdx];
+    const sert = SERTIFIKAT[sertIdx].value;
     const hasil = listings.filter((l) => {
-      const luas = Number(l.luasTanah) || 0;
-      if (luas < luasMin || luas > luasMaxEfektif) return false;
-      const harga = Number(l.price) || 0;
-      if (hMin !== null && harga < hMin) return false;
-      if (hMax !== null && harga > hMax) return false;
+      const lt = Number(l.luasTanah) || 0;
+      if (lt < luas.min || lt > luas.max) return false;
+      const h = Number(l.price) || 0;
+      if (h < harga.min || h > harga.max) return false;
       if (q) {
         const hay = `${l.kecamatan || ''} ${l.kabupaten || ''} ${l.location || ''} ${l.title || ''}`.toLowerCase();
         if (!q.split(/\s+/).every((w) => hay.includes(w))) return false;
       }
-      if (sertifikat) {
-        const sert = String(l.sertifikat || '').toUpperCase();
-        if (sertifikat === 'Lainnya') {
-          if (/\b(SHM|HGB|AJB)\b/.test(sert)) return false;
-        } else if (!sert.includes(sertifikat)) return false;
+      if (sert) {
+        const s = String(l.sertifikat || '').toUpperCase();
+        if (sert === 'Lainnya' ? /\bSHM\b/.test(s) : !s.includes(sert)) return false;
       }
-      const overview = Array.isArray(l.overview) ? l.overview : [];
-      if (aksesNeed) {
-        const punya = overview.some((k) => {
-          const m = String(k).match(/^jalan_(\d)_mobil$/);
-          return m && Number(m[1]) >= aksesNeed;
-        });
-        if (!punya) return false;
-      }
-      if (negoSaja && !overview.includes('nego')) return false;
       return true;
     });
-
-    const perM2 = (l) =>
-      l.price && l.luasTanah ? Number(l.price) / Number(l.luasTanah) : Infinity;
-    switch (sort) {
-      case 'termurah':
-        hasil.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
-        break;
-      case 'termahal':
-        hasil.sort((a, b) => (Number(b.price) || 0) - (Number(a.price) || 0));
-        break;
-      case 'luas_terkecil':
-        hasil.sort((a, b) => (Number(a.luasTanah) || 0) - (Number(b.luasTanah) || 0));
-        break;
-      case 'luas_terbesar':
-        hasil.sort((a, b) => (Number(b.luasTanah) || 0) - (Number(a.luasTanah) || 0));
-        break;
-      case 'per_m2':
-        hasil.sort((a, b) => perM2(a) - perM2(b));
-        break;
-      default:
-        hasil.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
-    }
+    const sort = URUT[urutIdx].value;
+    if (sort === 'termurah') hasil.sort((a, b) => (Number(a.price) || 0) - (Number(b.price) || 0));
+    else if (sort === 'luas_terbesar') hasil.sort((a, b) => (Number(b.luasTanah) || 0) - (Number(a.luasTanah) || 0));
+    else hasil.sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
     return hasil;
-  }, [listings, luasMin, luasMaxEfektif, hargaMin, hargaMax, lokasi, sertifikat, akses, negoSaja, sort]);
+  }, [listings, lokasi, luasIdx, hargaIdx, sertIdx, urutIdx]);
 
-  const adaFilterAktif =
-    luasMin > 0 || luasMax !== null || hargaMin || hargaMax || lokasi || sertifikat || akses || negoSaja;
-
-  function resetFilter() {
-    setLuasMin(0);
-    setLuasMax(null);
-    setHargaMin('');
-    setHargaMax('');
-    setLokasi('');
-    setSertifikat('');
-    setAkses('');
-    setNegoSaja(false);
-    setSort('terbaru');
+  const adaFilter = lokasi || luasIdx || hargaIdx || sertIdx || urutIdx;
+  function reset() {
+    setLokasi(''); setLuasIdx(0); setHargaIdx(0); setSertIdx(0); setUrutIdx(0);
   }
-
-  const inputCls =
-    'w-full rounded-xl border border-line bg-white px-3 py-2.5 text-sm text-ink placeholder:text-ink/40 outline-none focus:border-forest';
 
   return (
     <div className="mx-auto max-w-6xl px-4 py-8">
       <Seo
         title="Tanah Dijual"
-        description="Cari tanah dan kavling dijual di Bandung dan sekitarnya. Saring berdasarkan luas tanah, harga, lokasi, dan sertifikat."
+        description="Cari tanah dan kavling dijual. Pilih luas dan harga dengan tombol besar, mudah dipakai siapa saja."
         path="/tanah"
       />
-
       <h1 className="font-display text-2xl font-semibold text-navy">Tanah Dijual</h1>
-      <p className="mt-2 max-w-2xl text-sm text-ink/60">
-        Tanah dan kavling pilihan untuk dibangun atau investasi. Geser meteran luasnya,
-        lalu saring harga, lokasi, dan sertifikat sesuai kebutuhanmu.
+      <p className="mt-2 text-base text-ink/60">
+        Tinggal ketuk tombolnya saja. Tidak perlu geser-geser atau isi angka.
       </p>
 
-      {/* ---------- Filter ---------- */}
-      <div className="mt-6 rounded-2xl border border-line bg-white p-4 sm:p-5">
-        {/* Meteran luas tanah: dua slider (minimal & maksimal) + angka */}
+      <div className="mt-6 space-y-6 rounded-2xl border border-line bg-white p-4 sm:p-5">
         <div>
-          <div className="flex flex-wrap items-baseline justify-between gap-2">
-            <label className="text-sm font-semibold text-ink">Luas tanah</label>
-            <span className="text-sm font-medium text-forest">
-              {formatLuas(luasMin)} – {formatLuas(luasMaxEfektif)}
-              {luasMaxEfektif >= sliderMax ? '+' : ''}
-            </span>
-          </div>
-          <div className="mt-3 space-y-3">
-            <div className="flex items-center gap-3">
-              <span className="w-16 shrink-0 text-xs text-ink/50">Minimal</span>
-              <input
-                type="range"
-                min={0}
-                max={sliderMax}
-                step={sliderStep}
-                value={luasMin}
-                onChange={(e) => setLuasMin(Math.min(Number(e.target.value), luasMaxEfektif))}
-                aria-label="Luas tanah minimal"
-                className="w-full accent-forest"
-              />
-              <input
-                type="number"
-                min={0}
-                value={luasMin || ''}
-                placeholder="0"
-                onChange={(e) =>
-                  setLuasMin(Math.max(0, Math.min(Number(e.target.value) || 0, luasMaxEfektif)))
-                }
-                aria-label="Luas tanah minimal (m²)"
-                className="w-24 shrink-0 rounded-lg border border-line bg-white px-2 py-1.5 text-sm text-ink outline-none focus:border-forest"
-              />
-            </div>
-            <div className="flex items-center gap-3">
-              <span className="w-16 shrink-0 text-xs text-ink/50">Maksimal</span>
-              <input
-                type="range"
-                min={0}
-                max={sliderMax}
-                step={sliderStep}
-                value={luasMaxEfektif}
-                onChange={(e) => setLuasMax(Math.max(Number(e.target.value), luasMin))}
-                aria-label="Luas tanah maksimal"
-                className="w-full accent-forest"
-              />
-              <input
-                type="number"
-                min={0}
-                value={luasMax === null ? '' : luasMax}
-                placeholder={String(sliderMax)}
-                onChange={(e) => {
-                  const v = e.target.value;
-                  setLuasMax(v === '' ? null : Math.max(Number(v) || 0, luasMin));
-                }}
-                aria-label="Luas tanah maksimal (m²)"
-                className="w-24 shrink-0 rounded-lg border border-line bg-white px-2 py-1.5 text-sm text-ink outline-none focus:border-forest"
-              />
-            </div>
-          </div>
-          <p className="mt-1.5 text-[11px] text-ink/40">
-            Satuan m². Maksimal dikosongkan berarti tanpa batas atas.
-          </p>
-        </div>
-
-        <div className="mt-5 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-ink">Harga minimal (Rp)</label>
-            <input
-              type="number"
-              min={0}
-              value={hargaMin}
-              onChange={(e) => setHargaMin(e.target.value)}
-              placeholder="cth. 300000000"
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-ink">Harga maksimal (Rp)</label>
-            <input
-              type="number"
-              min={0}
-              value={hargaMax}
-              onChange={(e) => setHargaMax(e.target.value)}
-              placeholder="cth. 1000000000"
-              className={inputCls}
-            />
-          </div>
-          <div className="col-span-2 lg:col-span-1">
-            <label className="mb-1.5 block text-xs font-semibold text-ink">Lokasi / kecamatan</label>
-            <input
-              type="text"
-              value={lokasi}
-              onChange={(e) => setLokasi(e.target.value)}
-              placeholder="cth. Antapani, Bandung"
-              className={inputCls}
-            />
-          </div>
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-ink">Sertifikat</label>
-            <select value={sertifikat} onChange={(e) => setSertifikat(e.target.value)} className={inputCls}>
-              {SERTIFIKAT_FILTERS.map((s) => (
-                <option key={s || 'semua'} value={s}>
-                  {s || 'Semua sertifikat'}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-ink">Akses jalan</label>
-            <select value={akses} onChange={(e) => setAkses(e.target.value)} className={inputCls}>
-              {AKSES_FILTERS.map((a) => (
-                <option key={a.value || 'semua'} value={a.value}>
-                  {a.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="mb-1.5 block text-xs font-semibold text-ink">Urutkan</label>
-            <select value={sort} onChange={(e) => setSort(e.target.value)} className={inputCls}>
-              {SORT_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
-          </div>
-          <label className="flex cursor-pointer items-center gap-2 self-end pb-2.5 text-sm text-ink/80">
-            <input
-              type="checkbox"
-              checked={negoSaja}
-              onChange={(e) => setNegoSaja(e.target.checked)}
-              className="h-4 w-4 accent-forest"
-            />
-            Harga nego saja
+          <label htmlFor="cari-lokasi" className="text-base font-semibold text-ink">
+            Cari lokasi
           </label>
-          {adaFilterAktif && (
-            <button
-              type="button"
-              onClick={resetFilter}
-              className="self-end pb-2 text-left text-sm font-semibold text-forest hover:underline"
-            >
-              Reset filter
-            </button>
-          )}
+          <input
+            id="cari-lokasi"
+            type="text"
+            value={lokasi}
+            onChange={(e) => setLokasi(e.target.value)}
+            placeholder="Contoh: Cimahi, Majalengka, Bekasi"
+            className="mt-2 min-h-[52px] w-full rounded-xl border border-line bg-white px-4 py-3 text-base text-ink placeholder:text-ink/40 outline-none focus:border-forest"
+          />
         </div>
+        <Chips judul="Luas tanah" options={LUAS} value={luasIdx} onChange={setLuasIdx} />
+        <Chips judul="Harga" options={HARGA} value={hargaIdx} onChange={setHargaIdx} />
+        <Chips judul="Surat tanah" options={SERTIFIKAT} value={sertIdx} onChange={setSertIdx} />
+        <Chips judul="Urutkan" options={URUT} value={urutIdx} onChange={setUrutIdx} />
+        {adaFilter ? (
+          <button
+            type="button"
+            onClick={reset}
+            className="min-h-[52px] w-full rounded-xl border border-forest px-4 py-3 text-base font-semibold text-forest"
+          >
+            Tampilkan semua tanah lagi
+          </button>
+        ) : null}
       </div>
 
-      {/* ---------- Hasil ---------- */}
-      {loading && <p className="mt-6 text-sm text-ink/50">Memuat tanah...</p>}
-
+      {loading && <p className="mt-6 text-base text-ink/50">Memuat tanah...</p>}
       {!loading && error && (
         <div className="mt-6 rounded-2xl border border-line bg-white p-4">
-          <p className="text-sm font-medium text-ink/80">Listing tanah belum berhasil dimuat.</p>
-          <p className="mt-1 text-[11px] text-ink/30">{error}</p>
+          <p className="text-base font-medium text-ink/80">Listing tanah belum berhasil dimuat.</p>
+          <p className="mt-1 text-sm text-ink/40">{error}</p>
         </div>
       )}
-
       {!loading && !error && (
         <>
-          <p className="mt-6 text-sm text-ink/60">
-            {filtered.length} tanah ditemukan
-            {adaFilterAktif ? ' sesuai filter' : ''}.
+          <p className="mt-6 text-base text-ink/60">
+            Ada <strong className="text-ink">{filtered.length} tanah</strong> yang cocok.
           </p>
           {filtered.length === 0 ? (
             <div className="mt-4 rounded-2xl border border-dashed border-line bg-white p-10 text-center">
-              <p className="text-ink/60">
-                {listings.length === 0
-                  ? 'Belum ada listing tanah. Lahan pilihan di bawah tetap bisa kamu lihat.'
-                  : 'Tidak ada tanah yang cocok dengan filter ini. Coba longgarkan luas atau harganya.'}
+              <p className="text-base text-ink/60">
+                Belum ada tanah yang cocok. Coba ketuk tombol "Semua" di atas.
               </p>
             </div>
           ) : (
@@ -357,7 +175,6 @@ export default function Tanah() {
           )}
         </>
       )}
-
     </div>
   );
 }
