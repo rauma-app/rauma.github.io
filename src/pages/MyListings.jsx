@@ -402,10 +402,7 @@ export default function MyListings() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => {
-                      const confirmed = window.confirm('Yakin mau hapus iklan ini tanpa dicatat sebagai terjual?');
-                      if (confirmed) handleDeleteOnly(activeListing.id);
-                    }}
+                    onClick={() => handleDeleteOnly(activeListing.id)}
                     disabled={deletingId === activeListing.id}
                     className="rounded-full border border-red-200 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
                   >
