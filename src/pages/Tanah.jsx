@@ -3,13 +3,11 @@ import Seo from '../components/Seo';
 import ListingCard from '../components/ListingCard';
 import { d1Api } from '../lib/d1Api';
 
-// Skala slider luas: 0-10.000 m², lalu hektar sampai 5.000 hektar.
+// Skala slider luas: 0-10.000 m², lalu hektar sampai 50 hektar.
 const SKALA = [];
 for (let v = 0; v <= 10000; v += 100) SKALA.push(v);
 for (let h = 1.1; h <= 10; h = Math.round((h + 0.1) * 10) / 10) SKALA.push(Math.round(h * 10000));
-for (let h = 11; h <= 100; h += 1) SKALA.push(h * 10000);
-for (let h = 110; h <= 1000; h += 10) SKALA.push(h * 10000);
-for (let h = 1100; h <= 5000; h += 100) SKALA.push(h * 10000);
+for (let h = 11; h <= 50; h += 1) SKALA.push(h * 10000);
 function labelLuas(m2) {
   if (m2 <= 10000) return `${m2.toLocaleString('id-ID')} m²`;
   const ha = m2 / 10000;
@@ -70,7 +68,7 @@ export default function Tanah() {
             className="mt-3 h-3 w-full accent-forest"
           />
           <div className="mt-1 flex justify-between text-sm text-ink/50">
-            <span>0 m²</span><span>10.000 m²</span><span>5.000 hektar</span>
+            <span>0 m²</span><span>10.000 m²</span><span>50 hektar</span>
           </div>
           <p className="mt-1 text-sm text-ink/50">Geser ke kiri kalau cari tanah kecil, ke kanan kalau cari lahan besar.</p>
         </div>
