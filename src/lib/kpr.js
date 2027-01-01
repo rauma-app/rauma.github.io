@@ -15,6 +15,9 @@ export function formatRupiah(value) {
 /** Format ringkas ala "Rp 1,25 M" / "Rp 850 Jt" dipakai di card listing */
 export function formatRupiahShort(value) {
   if (value == null || Number.isNaN(value)) return '-';
+  if (value >= 1_000_000_000_000) {
+    return `Rp ${(value / 1_000_000_000_000).toFixed(2).replace(/\.?0+$/, '').replace('.', ',')} T`;
+  }
   if (value >= 1_000_000_000) {
     return `Rp ${(value / 1_000_000_000).toFixed(2).replace(/\.?0+$/, '').replace('.', ',')} M`;
   }
