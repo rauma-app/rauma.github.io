@@ -72,12 +72,12 @@ export default function ListingCard({ listing, alasan, jenisLabel }) {
             ) : null}
             {listing.luasTanah ? (
               <span className="flex items-center gap-1">
-                <FaArrowsAlt size={11} /> {listing.luasTanah}m²
+                <FaArrowsAlt size={11} /> {Number(listing.luasTanah).toLocaleString('id-ID')}m²
               </span>
             ) : null}
             {!isTanah && listing.luasBangunan ? (
               <span className="flex items-center gap-1">
-                <FaHome size={11} /> {listing.luasBangunan}m²
+                <FaHome size={11} /> {Number(listing.luasBangunan).toLocaleString('id-ID')}m²
               </span>
             ) : null}
           </div>

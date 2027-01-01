@@ -487,7 +487,7 @@ export default function Listing({ slugType = 'ruko' }) {
         {/* 1 kolom di semua ukuran layar; lebar kolom label diatur di SpecCard. */}
         <div>
           {activeSpec.luasTanah && (
-            <SpecCard Icon={FaVectorSquare} label="Luas Tanah" value={`${activeSpec.luasTanah}m²`} />
+            <SpecCard Icon={FaVectorSquare} label="Luas Tanah" value={`${Number(activeSpec.luasTanah).toLocaleString('id-ID')}m²`} />
           )}
           {listing.type === 'tanah' && activeSpec.price && activeSpec.luasTanah && (
             <SpecCard
@@ -497,7 +497,7 @@ export default function Listing({ slugType = 'ruko' }) {
             />
           )}
           {listing.type !== 'tanah' && activeSpec.luasBangunan && (
-            <SpecCard Icon={FaRulerCombined} label="Luas Bangunan" value={`${activeSpec.luasBangunan}m²`} />
+            <SpecCard Icon={FaRulerCombined} label="Luas Bangunan" value={`${Number(activeSpec.luasBangunan).toLocaleString('id-ID')}m²`} />
           )}
           {listing.type !== 'tanah' && activeSpec.bedrooms && (
             <SpecCard Icon={FaBed} label="Kamar Tidur" value={formatRooms(activeSpec.bedrooms, activeSpec.bedroomsExtra)} />
